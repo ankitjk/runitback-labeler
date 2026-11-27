@@ -1,7 +1,7 @@
 # The draft label file
 
-What this pipeline writes, how RunItBack's labelling GUI reads it, and what the
-GUI still needs before a person can correct a draft in it.
+What this pipeline writes, how RunItBack's labelling GUI reads and edits it,
+and what the GUI still lacks for reviewing a draft.
 
 ## Where it goes
 
@@ -85,7 +85,7 @@ model folder; the caller cannot set it.
 Done in code inside `save_draft_labels` (`labeler/guardrails.py`). If any check
 fails, nothing is written and the error names the segment and the rule.
 
-- every `class` is one of the 11 (`finishing_blow` is refused: the GUI cannot load it)
+- every `class` is one of the 11 (this pipeline writes only its 11 classes; `finishing_blow` is refused)
 - every `source` is `model`, `llm` or `human`
 - every segment ends after it starts and lies inside the game's bounds (0.05 s tolerance)
 - segments are sorted and do not overlap
@@ -102,43 +102,58 @@ python tools/scene_labeler.py .video_cache/XUkRx6CpL04.mp4 \
     --labels ~/Projects/runitback-labeler/output/XUkRx6CpL04_g3_draft.json
 ```
 
-The GUI reads `start_sec`, `end_sec` and `class` from each segment and ignores
-the other fields (`VideoLabels.from_dict`, `tools/scene_labeler.py:305-331`).
-The segments appear in its table, and clicking a row moves the video to that
-segment. Ctrl+S saves to the path given by `--labels`, so it saves over the
-draft, not over the ground truth.
+The GUI uses `start_sec`, `end_sec` and `class` from each segment. It keeps
+every other field, on the segment, the game and the file, and writes them back
+on save (`tools/label_segments.py`). Ctrl+S saves to the path given by
+`--labels`, so it saves over the draft, not over the ground truth.
+
+## What the GUI does with a draft
+
+Checked at RunItBack commit `eeb1175` on 2026-11-27, by reading
+`tools/scene_labeler.py` and `tools/label_segments.py`. Correcting a real
+draft in the GUI has not been tried from this repo.
+
+A person can change a segment's class (`C`), cut it in two (`K`), move its
+start or end (`[` / `]`), delete it, or label over a stretch (`S`, then a class
+key). Labelling over labelled time replaces what was there, so segments never
+overlap. Segments with `needs_review` are drawn hatched.
+
+`source` says who decided a segment's class. The rule was agreed between the
+two repos:
+
+| Edit | `source` afterwards |
+|---|---|
+| A person creates a segment | `human` |
+| A person changes its class | `human` |
+| A person moves an edge | `human`, on both segments that meet at that edge |
+| A piece left by a cut, or trimmed when a person labels over part of it | Unchanged. Nobody judged the piece, so it keeps all its draft fields |
+
+A class change, an edge move or a cut never changes `needs_review`,
+`model_label` or `llm_label`, so the model's and the LLM's proposals stay on a
+segment corrected that way. Labelling over a whole segment is different: the
+old segment is removed and the new one carries only `source: human`, so the
+flag and both proposals go with it. A kept piece also keeps `mean_confidence`
+and `min_confidence`, which were measured over the original, longer segment.
+
+RunItBack's tool gained three classes after this check (`pre_game`,
+`game_end`, `finishing_blow`). This pipeline does not write them yet, and its
+save check would refuse a draft in which a person had used one.
+
+A later pipeline run on the same game cannot undo this work: the save check
+refuses to change or remove a `source: human` segment.
 
 ## What the GUI cannot do yet
 
-Checked against `tools/scene_labeler.py` on 2026-11-24. The GUI was built for
-labelling from nothing, not for correcting.
+1. **Mark a segment as reviewed.** `needs_review` stays on a segment after a
+   person changes its class or moves its edge.
+2. **Jump to the next segment that needs review.**
+3. **Show the draft's other fields**: `source`, `model_label`, `llm_label`,
+   `llm_reason`, the confidences and the game's `produced_by`.
 
-1. **A loaded segment cannot be changed or deleted.** The GUI can add a label
-   (number keys, `R` for respawning) and undo labels added in the current
-   session. Labelling over a wrong segment adds a second, overlapping segment
-   and leaves the wrong one in place.
-2. **Saving drops the extra fields.** `VideoLabels.to_dict`
-   (`tools/scene_labeler.py:282-303`) writes only `start_sec`, `end_sec` and
-   `class`. After one Ctrl+S, `source`, the confidences and the LLM's reason
-   are gone.
-3. **Nothing shows which segments need checking.** `needs_review` and `source`
-   are not displayed.
+These belong to a review screen in RunItBack's plan. Its plan says the
+measurements on new videos decide whether the screen is built. It is to show
+`min_confidence` when it shows one confidence, and `produced_by`.
 
-Until these are fixed, corrections happen in this pipeline's terminal review,
-and the draft is opened in the GUI to look at, not to edit.
-
-## Changes needed in RunItBack (not done from this repo)
-
-In `tools/scene_labeler.py`:
-
-1. Keep unknown per-segment fields on load and write them back on save.
-2. Let the user select a segment and change its class or delete it. A changed
-   segment gets `source: human` and loses `needs_review`.
-3. When a new label overlaps existing ones, trim or replace them so labels
-   never overlap.
-4. Show `source` and `needs_review` in the table (a column or a colour), with a
-   key to jump to the next segment that needs review.
-
-After that, the finished file is copied into `raw_labels/` by the person, as a
-deliberate step. Training reads only `start_sec`, `end_sec` and `class`, so the
-extra fields do no harm there.
+The finished file is copied into `raw_labels/` by the person, as a deliberate
+step. Training reads only `start_sec`, `end_sec` and `class`, so the extra
+fields do no harm there.

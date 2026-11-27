@@ -22,7 +22,7 @@ from labeler.graph import frame_time
 from labeler.guardrails import model_file_sha256
 from labeler.mcp_client import LabelerClient
 
-GRID_SEC = 0.1  # the labelling GUI rounds labels to 0.1 s
+GRID_SEC = 0.1  # the labelling GUI rounded labels to 0.1 s when most of game 3's were made
 SWEEP_THRESHOLDS = [0.0] + [round(0.15 + 0.05 * i, 2) for i in range(15)]  # 0, then 0.15 ... 0.85
 
 

@@ -224,9 +224,12 @@ file), and one game needs about 200.
 - **It only runs on a video that already has a hand-label file**, because
   each game's start and end times are read from it. Running on a new video is
   not built.
-- **RunItBack's labelling tool can open a draft but not correct it.** It
-  cannot change or delete a loaded segment, and saving drops `source` and the
-  other extra fields. Corrections happen in this pipeline's terminal review.
+- **RunItBack's labelling tool can correct a draft, but has no review screen
+  yet.** It keeps the draft's extra fields and marks what a person decides as
+  `source: human`. It shows `needs_review` segments hatched, but it cannot
+  jump between them or mark one as reviewed, and it does not show the model's
+  and LLM's labels. Correcting a real draft in it has not been tried from
+  this repo.
 - **A second run on the same game is refused once a person has answered**,
   after its questions have been asked. The save check protects the earlier
   answers, and a new run does not yet read them back in.
@@ -248,8 +251,9 @@ file), and one game needs about 200.
 - **Unlabelled videos**, which is the real use: treat a video with no label
   file as one game and let the person mark the game boundaries afterwards.
 - **Load an existing draft**, so a run reuses answers already given.
-- **Changes to RunItBack's labelling tool** so a person can correct a draft
-  and keep its history (listed in [docs/DRAFT_FORMAT.md](docs/DRAFT_FORMAT.md)).
+- **A review screen in RunItBack's labelling tool**, for going through the
+  segments that need a person (what is missing is listed in
+  [docs/DRAFT_FORMAT.md](docs/DRAFT_FORMAT.md)).
 - **A full audit log**, beyond `source` per segment.
 - **The retraining loop**: label a new video, retrain the small model, get
   better drafts.

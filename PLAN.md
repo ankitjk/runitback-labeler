@@ -258,8 +258,8 @@ produces: it sets the LLM cost in step 5.
 `evaluate.py` compares the model's segments (what `predict_segments` returns)
 with the human labels for game 3. From step 5 it also scores the LLM's labels.
 
-- **How time is compared:** at every 0.1 s of the game (the GUI rounds labels
-  to 0.1 s). Each point takes the human label and the draft label covering it.
+- **How time is compared:** at every 0.1 s of the game (the GUI rounded labels
+  to 0.1 s when most of these were made; it now stores a time per frame). Each point takes the human label and the draft label covering it.
   Points no human label covers (there is a 0.1 s gap at 493.4-493.5 s) are
   left out.
 - **Model-only accuracy**, overall and per class.
@@ -453,11 +453,12 @@ What this says:
 
 ## Known limits (say them plainly)
 
-- **The labelling GUI cannot correct a draft yet.** It loads a draft and shows
-  it, but it cannot change or delete a loaded segment, and saving drops
-  `source` and the other extra fields. The fix belongs in RunItBack
-  (`docs/DRAFT_FORMAT.md` lists what is needed). Until then, human corrections
-  happen in this pipeline's terminal review.
+- **The labelling GUI can correct a draft, but has no review screen yet.**
+  Since 2026-11-27 (checked at RunItBack commit `eeb1175`) it edits loaded segments,
+  keeps the extra fields on save and marks what a person decides as
+  `source: human`. It cannot yet jump between `needs_review` segments, mark
+  one as reviewed, or show the model's and LLM's labels (`docs/DRAFT_FORMAT.md`).
+  Correcting a real draft in it has not been tried from this repo.
 - **A second run on the same game is refused once a person has answered.**
   The save check will not let a later run change or drop a `source: human`
   segment, and a new run does not yet read the earlier answers back in. The
@@ -484,8 +485,8 @@ What this says:
   - a demo run on a few minutes of a second video, with no accuracy claimed
   - a routine for hand-checking a sample of each new draft, since a new
     video's draft has no measured accuracy
-- GUI changes in RunItBack so a human can correct a draft and keep its history
-  (the four changes in `docs/DRAFT_FORMAT.md`)
+- A review screen in RunItBack's GUI (editing a draft and keeping its fields
+  was done there on 2026-11-27; what is left is in `docs/DRAFT_FORMAT.md`)
 - The retraining loop: label a new video -> retrain -> better pre-labels
 - Making it general-purpose (pluggable classes, labellers and grouping key).
   Only `classes.py`, `CLASSES.md`, the model files and the "game" grouping are

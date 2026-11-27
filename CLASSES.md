@@ -89,13 +89,13 @@ a time. Planned: a separate class, `finishing_blow`, for the zoomed, slowed-down
 shot. Label what the frame shows; whether it killed is decided later, from the
 frames after it (a respawn follows, or not).
 
-Not yet supported: RunItBack's label tool, training script and inference know
-only the 11 classes above.
+RunItBack's label tool has had this class since 2026-11-27. This pipeline and
+the scene model it uses know only the 11 classes above.
 
 ## For this labeller
 
-- **Never write `finishing_blow` into a draft** - the label tool can't load it
-  yet. Route zoomed finishing-blow frames to the human.
+- **Never write `finishing_blow` into a draft** - this pipeline writes only
+  the 11 classes above. Route zoomed finishing-blow frames to the human.
 - The model in `models/heldout_g3/` outputs only 8 classes. It cannot predict
   `both_on_ledge`, `one_knocked_down` or `both_knocked_down`: those can only
   come from the LLM or the human.

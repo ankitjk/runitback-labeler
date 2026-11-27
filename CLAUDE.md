@@ -64,10 +64,13 @@ Facts checked on 2026-11-24:
 - Game 3's first human label starts at 437.1 s, just before the game's
   `start_sec` (437.1167). Bounds checks need a small tolerance (0.05 s).
 - The human labels have small gaps and overlaps: game 3 has a 0.1 s gap at
-  493.4-493.5 s; game 1 has a 0.1 s overlap at 84.5-84.6 s.
-- The labelling GUI loads a draft and ignores extra fields, but it cannot
-  change or delete a loaded segment, and saving drops the extra fields
-  (including `source`). Details in `docs/DRAFT_FORMAT.md`.
+  493.4-493.5 s; game 1 had a 0.1 s overlap at 84.5-84.6 s (fixed in RunItBack
+  since, commit `5a5a51f`).
+- (Checked 2026-11-27 at RunItBack commit `eeb1175`.) The labelling GUI can
+  correct a draft: it changes, cuts, deletes and relabels loaded segments,
+  keeps the extra fields on save, and marks a segment a person decides as
+  `source: human`. It has no way to mark a segment as reviewed and no review
+  screen yet. Details in `docs/DRAFT_FORMAT.md`.
 
 ## The 11 scene classes
 
