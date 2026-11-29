@@ -14,11 +14,12 @@ VIDEO_ID = "TESTvideo01"
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    videos, truth, output = tmp_path / "videos", tmp_path / "truth", tmp_path / "output"
-    for folder in (videos, truth):
+    videos, truth, gold, output = tmp_path / "videos", tmp_path / "truth", tmp_path / "gold", tmp_path / "output"
+    for folder in (videos, truth, gold):
         folder.mkdir()
     monkeypatch.setattr(config, "VIDEO_CACHE_DIR", videos)
     monkeypatch.setattr(config, "GROUND_TRUTH_DIR", truth)
+    monkeypatch.setattr(config, "GOLD_LABELS_DIR", gold)
     monkeypatch.setattr(config, "OUTPUT_DIR", output)
     model_dir = tmp_path / "test_model"
     model_dir.mkdir()
@@ -45,7 +46,8 @@ def seg(start, end, cls="both_grounded", source="model", **extra):
 
 def test_game_bounds_never_returns_labels(world):
     bounds = server.game_bounds(VIDEO_ID, 1)
-    assert bounds == {"video_path": f".video_cache/{VIDEO_ID}.mp4", "stage": "battlefield", "start_sec": 1.0, "end_sec": 4.0}
+    assert bounds == {"video_path": f".video_cache/{VIDEO_ID}.mp4", "stage": "battlefield",
+                      "start_sec": 1.0, "end_sec": 4.0, "role": "training"}
 
 
 def test_unknown_game_and_unknown_video_are_refused(world):
@@ -83,7 +85,7 @@ def test_good_save_writes_the_label_format(world):
 
 
 def test_refused_save_writes_nothing(world):
-    result = server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 2.0, "finishing_blow")])
+    result = server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 2.0, "flying_kick")])
     assert result["saved"] is False and result["errors"]
     assert not world.exists() or list(world.iterdir()) == []
 
@@ -149,3 +151,98 @@ def test_a_save_is_refused_when_there_is_no_model_file_to_name(world, tmp_path, 
     monkeypatch.setattr(config, "MODEL_DIR", tmp_path / "nothing_here")
     result = server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])
     assert result["saved"] is False and "no scene model file" in result["errors"][0]
+
+
+def make_gold(world, labels):
+    """Turn the test video into a gold video: its label file moves to the gold folder and says so."""
+    truth_file = config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(truth_file.read_text())
+    truth_file.unlink()
+    data["role"] = "gold"
+    data["games"][0]["labels"] = labels
+    (config.GOLD_LABELS_DIR / f"{VIDEO_ID}.json").write_text(json.dumps(data))
+
+
+def test_a_gold_game_with_no_hand_labels_cannot_be_drafted(world):
+    # Gold games are labelled by hand first, so the person is never steered by a draft.
+    make_gold(world, labels=[])
+    for tool in (lambda: server.predict_segments(VIDEO_ID, 1), lambda: server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])):
+        with pytest.raises(ValueError, match="not fully hand-labelled"):
+            tool()
+    assert not world.exists() or list(world.iterdir()) == []
+
+
+def test_a_gold_game_saved_part_way_through_cannot_be_drafted(world, monkeypatch):
+    # One label is not a labelled game: the rest would no longer be labelled blind.
+    monkeypatch.setattr(config, "GOLD_MAX_UNLABELLED_SEC", 0.5)
+    make_gold(world, labels=[{"start_sec": 1.0, "end_sec": 2.0, "class": "both_grounded"}])
+    with pytest.raises(ValueError, match="2.0 s of its 3.0 s has no label"):
+        server.game_bounds(VIDEO_ID, 1)
+    # Small gaps between segments, as real hand labels have, are allowed.
+    make_gold_labels = [{"start_sec": 1.0, "end_sec": 2.4, "class": "both_grounded"},
+                        {"start_sec": 2.5, "end_sec": 4.0, "class": "one_airborne"}]
+    gold_file = config.GOLD_LABELS_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(gold_file.read_text())
+    data["games"][0]["labels"] = make_gold_labels
+    gold_file.write_text(json.dumps(data))
+    assert server.game_bounds(VIDEO_ID, 1)["role"] == "gold"
+
+
+def test_a_label_file_must_name_the_video_it_was_opened_for(world):
+    # On a file system that ignores letter case, "testVIDEO01" opens TESTvideo01.json.
+    truth_file = config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json"
+    truth_file.rename(config.GROUND_TRUTH_DIR / "testVIDEO01.json")
+    with pytest.raises(ValueError, match="not a label file for"):
+        server.game_bounds("testVIDEO01", 1)
+    (config.GROUND_TRUTH_DIR / "testVIDEO01.json").write_text("[1, 2]")
+    with pytest.raises(ValueError, match="not a label file for"):
+        server.game_bounds("testVIDEO01", 1)
+
+
+def test_a_cached_prediction_is_not_reused_after_the_games_bounds_change(world, monkeypatch):
+    class FakeModel:
+        fingerprint = "fake"
+
+        def predict(self, frames):
+            return [("both_grounded", 0.9)] * len(frames)
+
+    monkeypatch.setattr(server, "_get_model", lambda: FakeModel())
+    assert server.predict_segments(VIDEO_ID, 1)["end_sec"] == 4.0
+    truth_file = config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(truth_file.read_text())
+    data["games"][0]["end_sec"] = 3.0
+    truth_file.write_text(json.dumps(data))
+    result = server.predict_segments(VIDEO_ID, 1)
+    assert result["end_sec"] == 3.0 and result["segments"][-1]["end_sec"] == 3.0
+
+
+def test_a_gold_games_draft_is_marked_gold_so_training_refuses_it(world):
+    make_gold(world, labels=[{"start_sec": 1.0, "end_sec": 4.0, "class": "both_grounded"}])
+    assert server.game_bounds(VIDEO_ID, 1)["role"] == "gold"
+    assert server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])["saved"] is True
+    assert json.loads((world / f"{VIDEO_ID}_g1_draft.json").read_text())["role"] == "gold"
+
+
+def test_a_training_videos_draft_has_no_role(world):
+    server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])
+    assert "role" not in json.loads((world / f"{VIDEO_ID}_g1_draft.json").read_text())
+
+
+def test_a_video_whose_role_is_unclear_is_refused(world):
+    truth_file = config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json"
+    gold_file = config.GOLD_LABELS_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(truth_file.read_text())
+
+    gold_file.write_text(json.dumps({**data, "role": "gold"}))  # labels in both folders
+    with pytest.raises(ValueError, match="both training and gold"):
+        server.game_bounds(VIDEO_ID, 1)
+
+    truth_file.unlink()
+    gold_file.write_text(json.dumps(data))  # in the gold folder, but not marked gold
+    with pytest.raises(ValueError, match="does not say role"):
+        server.game_bounds(VIDEO_ID, 1)
+
+    gold_file.unlink()
+    truth_file.write_text(json.dumps({**data, "role": "gold"}))  # marked gold, but in the training folder
+    with pytest.raises(ValueError, match="in the training folder"):
+        server.game_bounds(VIDEO_ID, 1)

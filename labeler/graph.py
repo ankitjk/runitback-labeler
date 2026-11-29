@@ -47,7 +47,7 @@ def human_choice(text: str, segment: dict) -> str | None:
     """Turn what the person typed into a class, SKIP, or None if it is not a valid answer.
 
     "1" is the model's label, "2" the LLM's (when it gave one), "s" skips;
-    anything else must be the exact name of one of the 11 classes.
+    anything else must be the exact name of one of the scene classes.
     """
     text = str(text).strip().lower()
     if text == "1":
@@ -136,7 +136,6 @@ def build_graph(client, llm=None, threshold: float | None = None, checkpointer=N
             "model_label": segment["model_label"],
             "min_confidence": segment["min_confidence"],
             "llm_label": segment.get("llm_label"),
-            "llm_zoom": segment.get("llm_zoom", False),
             "llm_reason": segment.get("llm_reason", ""),
             "question_number": state["questions_asked"] + 1,
             "max_questions": max_questions,

@@ -10,6 +10,9 @@ Plain-terms definitions of the LangGraph and MCP ideas used here are in
 `docs/CONCEPTS.md`. The draft file format and how it meets the labelling GUI
 are in `docs/DRAFT_FORMAT.md`.
 
+The first demo (steps 1-6 and 8 below) is built. What comes after it, and the
+order agreed with RunItBack, is in "After the first demo" at the end.
+
 ## Before running (owner)
 
 - **A Gemini API key** from Google AI Studio, exported as `GEMINI_API_KEY`
@@ -32,7 +35,7 @@ MCP server (only door to data)        LangGraph workflow (typed state)
                                          |                  |                 +- sides with one -> accept
                                          |                  |                 +- can't tell, or
                                          |                  |                 |  a third answer --+
-                                         |                  +- invalid, or zoom ------------------+-> human (interrupt)
+                                         |                  +- invalid ---------------------------+-> human (interrupt)
                                          |                                                        |   or, past the question
                                          |                                                        |   cap, defer
                                          +- no segments left --> save_draft --> END
@@ -73,12 +76,15 @@ action (which frame to look at) in a loop. Everything around it is fixed.
 5. **A segment goes to the first-opinion LLM if** its `min_confidence` is below the threshold,
    **or** the model's label is `respawning` or `one_on_ledge` (never accepted on
    the model's word alone: it predicts them 5x too often).
-6. **The LLM reports each player's state, and code picks the class.** The LLM
-   returns JSON: `gameplay` (true/false), `finishing_blow_zoom` (true/false),
-   `state_a`, `state_b` (each one of respawning, offstage, on_ledge,
-   knocked_down, airborne, grounded) and `reason`. `classes.py` applies the
-   ranking from `CLASSES.md`. Anything that fails validation counts as a
-   disagreement.
+6. **The LLM reports what the frame shows, and code picks the class.** The LLM
+   returns JSON: `screen` (one of non_gameplay, pre_game, game_end,
+   finishing_blow, or gameplay), `state_a`, `state_b` (each one of respawning,
+   offstage, on_ledge, knocked_down, airborne, grounded) and `reason`.
+   `classes.py` applies the order of checks and the ranking from `CLASSES.md`:
+   a whole-screen class stands on its own, and only plain gameplay is worked
+   out from the two states. Anything that fails validation counts as a
+   disagreement. (Until 2026-11-29 the answer had `gameplay` and
+   `finishing_blow_zoom` flags, and a zoom had no class.)
 7. **Model and LLM agree -> accepted**, `source: model`, with the LLM's label
    and reason recorded next to it. This includes `respawning` and
    `one_on_ledge`: the evaluation reports their error rate separately so the
@@ -92,11 +98,10 @@ action (which frame to look at) in a loop. Everything around it is fixed.
    breaks a limit is not run; the agent gets an error message back instead.
    - Its class matches the model's or the first LLM's -> accepted,
      `source: llm`.
-   - It says it cannot tell, gives a third class, flags a zoom, or gives an
-     invalid answer -> the human.
-9. **A segment goes to the human if** the first LLM's answer is invalid, either
-   LLM flags a zoomed finishing blow (no class fits it yet, see `CLASSES.md`),
-   or the context agent did not settle it. With `USE_CONTEXT_AGENT` off, every
+   - It says it cannot tell, gives a third class, or gives an invalid answer
+     -> the human.
+9. **A segment goes to the human if** the first LLM's answer is invalid, or
+   the context agent did not settle it. With `USE_CONTEXT_AGENT` off, every
    disagreement goes straight to the human. The switch exists so the agent can
    be turned off if its measured error rate is too high.
 10. **Question cap.** After `MAX_QUESTIONS` human questions in a run, further
@@ -139,6 +144,41 @@ action (which frame to look at) in a loop. Everything around it is fixed.
 16. **Each draft records what produced it** (`produced_by` on the game: the
     scene model's name and file hash, the LLM and its prompt id). The MCP
     server fills in the scene model itself. Details in `docs/DRAFT_FORMAT.md`.
+17. **14 classes** (2026-11-29), the same list as RunItBack's label tool:
+    the 11, plus `pre_game`, `game_end` and `finishing_blow`. `CLASSES.md` is
+    a copy of RunItBack's master and is re-copied whole, never edited here.
+18. **Testing and training use different videos** (the owner's decision,
+    2026-11-27). A *gold* video is test data only: one game is labelled by
+    hand, blind, and no game of it is ever trained on. A *training* video is
+    drafted by this pipeline and reviewed. A label the model helped to make
+    cannot be used to score that model: on game 3 (first prompt, labels before
+    the GAME! relabel), 41% of game time was
+    accepted without a person looking and 22% of it was wrong, so the model
+    would be marked right on its own mistakes. RunItBack keeps gold label
+    files in `gold_labels/`, marked `"role": "gold"`.
+19. **Gold-game guards, in code:**
+    - A model is scored on a gold game only if the label file is a gold file
+      **and** the model's training record (the table in `config.py`, or
+      `split.train_games` in its `run.json`) shows no game of that video. A
+      model with no training record, or an empty one, is scored on no gold game.
+    - A gold game cannot be drafted until its hand labels cover it from start
+      to end, with at most `GOLD_MAX_UNLABELLED_SEC` (2 s) unlabelled:
+      `predict_segments` and `save_draft_labels` both refuse it. This keeps
+      gold labelling blind, including for a game saved part-way through.
+    - A label file must name the video it was opened for, exactly. A file
+      system that ignores letter case cannot be used to pass a video off under
+      another id.
+    - A draft of a gold game is marked `"role": "gold"`. It is for measuring
+      only, and RunItBack's training refuses any file marked gold.
+    - A video with label files in both folders, or whose folder and `role`
+      disagree, is refused.
+20. **The threshold is chosen on one game and checked on another**
+    (`evaluate --choose-on A --check-on B`). The rule is fixed in code: the
+    lowest threshold in the sweep whose accepted time is under
+    `MAX_AUTO_ACCEPT_ERROR` (10%) wrong on game A, counting only segments
+    accepted on the model's word alone. The number to quote is game B's. The
+    command writes a report and changes nothing: a person adds the threshold
+    to `THRESHOLD_BY_MODEL`.
 
 ## Layout
 
@@ -146,9 +186,10 @@ action (which frame to look at) in a loop. Everything around it is fixed.
 pyproject.toml
 labeler/
   config.py      paths, sample rate, threshold, caps, LLM provider and model id
-  classes.py     the 11 classes, the 6 player states, the ranking -> class   (pure)
+  classes.py     the 14 classes, the 6 player states, the ranking -> class   (pure)
   guardrails.py  validate_segments(): every check before a save            (pure)
   routing.py     after_predict(), after_llm(), after_context()             (pure)
+  label_files.py finds a video's hand-label file and its role (training or gold)
   inference.py   preprocessing + ONNX + class_mapping.json   (server only)
   server.py      the MCP server: 3 tools
   mcp_client.py  opens the server, wraps the 3 tool calls
@@ -156,15 +197,16 @@ labeler/
   context_agent.py  the tool-calling loop and its limits (step 7)
   graph.py       state, nodes, build_graph()
   run.py         CLI: runs the graph, asks the human, resumes
-  evaluate.py    game-3 evaluation and threshold sweep
+  evaluate.py    evaluation, threshold sweep, threshold chosen on one game and checked on another
 tests/           unit tests for the three pure modules
 docs/            CONCEPTS.md, DRAFT_FORMAT.md
 output/          drafts, review frames, caches, evaluation results (gitignored)
 ```
 
 Only `server.py` and `inference.py` may open the video, the model or the
-ground-truth file. The one exception is `evaluate.py`, which reads the human
-labels for game 3 to score the draft; it is not part of the pipeline.
+hand-label files (found through `label_files.py`). The one exception is
+`evaluate.py`, which reads the human labels of a game to score the draft; it
+is not part of the pipeline.
 
 ## Steps, in order (each one ends in something runnable)
 
@@ -179,8 +221,8 @@ time runs out, see "Cut lines" below.
   `CONFIDENCE_THRESHOLD` (placeholder until step 4 measures it),
   `NEVER_AUTO_ACCEPT = {"respawning", "one_on_ledge"}`, `MAX_QUESTIONS`,
   `BOUNDS_TOLERANCE_SEC = 0.05`.
-- `classes.py`: the 11 classes, the 6 states, the ranking, and
-  `scene_from_states(gameplay, state_a, state_b)`. Unit tests use the examples
+- `classes.py`: the classes (11 at first, 14 since 2026-11-29), the 6 states, the ranking, and
+  `scene_from_states(screen, state_a, state_b)`. Unit tests use the examples
   in `CLASSES.md` (one offstage + one on ledge -> `one_offstage`, and so on).
 
 **Done when:** `uv run pytest` passes.
@@ -204,7 +246,7 @@ time runs out, see "Cut lines" below.
 - `get_frame(video_id, t_sec, max_width=1280)`: one frame as a JPEG.
 - `save_draft_labels(video_id, game_number, segments)`. All checks are in
   `guardrails.py` and run before anything is written:
-  - every `class` is one of the 11 (so `finishing_blow` is refused)
+  - every `class` is one of the 14
   - every `source` is `model`, `llm` or `human`
   - each segment has `end_sec > start_sec` and lies within the game bounds
     (0.05 s tolerance)
@@ -216,8 +258,8 @@ time runs out, see "Cut lines" below.
   - the scene model's file exists, so the draft can say what made it (this one
     is checked in `server.py`, which knows the model folder)
   - on failure nothing is written, and the result lists **every** broken rule,
-    naming the segment: `segment 12 (512.0-513.5): class 'finishing_blow' is
-    not one of the 11 classes`
+    naming the segment: `segment 12 (512.0-513.5): class 'flying_kick' is
+    not one of the 14 classes`
   - the file is written to a temporary name, then renamed, so a crash cannot
     leave half a file
 - Input checks on all three tools: `video_id` must match
@@ -266,7 +308,7 @@ with the human labels for game 3. From step 5 it also scores the LLM's labels.
 - **Segmentation ceiling:** the accuracy if every model segment were given its
   best possible single label. This is the most any second opinion can reach
   without changing segment boundaries.
-- **Threshold sweep** (0.15-0.85 in steps of 0.05, plus "accept everything";
+- **Threshold sweep** (0.15-0.95 in steps of 0.05, plus "accept everything";
   on game 3 no segment's lowest frame confidence reaches 0.85; the highest
   is 0.80):
   for each threshold, how much game time is auto-accepted and how much of that
@@ -287,8 +329,8 @@ Two honesty notes to carry into the README:
 
 ### 5. LLM second opinion (1.5 h)
 - `llm.py`: `label_frame(video_id, t_sec, get_jpeg)` asks the LLM for
-  `{gameplay, finishing_blow_zoom, state_a, state_b, reason}`, and
-  `check_answer()` checks that answer in code and works out the class. The prompt includes the Terms and class definitions from
+  `{screen, state_a, state_b, reason}` (decision 6), and
+  `check_answer()` checks that answer in code and works out the class. The prompt includes the Terms, the class definitions and the whole-screen classes from
   `CLASSES.md`, read from the file at run time, not retyped. Provider and model
   id are config values; the key is read from an environment variable only.
 - The `llm_opinion` node gets the segment's middle frame through `get_frame`,
@@ -296,7 +338,7 @@ Two honesty notes to carry into the README:
   with `classes.py`.
 - `routing.after_llm(segment, questions_asked, max_questions,
   use_context_agent)` returns `"accept"`, `"context"`, `"human"` or `"defer"`.
-  Unit-tested, including an invalid answer and a zoom flag. Until step 7 is
+  Unit-tested, including an invalid answer. Until step 7 is
   built, `USE_CONTEXT_AGENT` is off and `"context"` is never returned.
 - Cache answers in `output/cache/`, keyed by video, time, model id and a prompt
   version, so reruns and the sweep cost nothing.
@@ -316,7 +358,7 @@ evaluation table includes the LLM rows.
 - `run.py`: when the graph returns an interrupt, save the frame to
   `output/review/`, print the question, read the answer, and resume with
   `Command(resume=answer)`. `1` takes the model's label, `2` the LLM's, or type
-  a class name. The answer is checked against the 11 classes in code; a typo
+  a class name. The answer is checked against the class list in code; a typo
   asks again.
 - The node sets `final_label`, `source: human`, and adds 1 to `questions_asked`.
 - Keep the `human` node free of side effects before `interrupt()`: when a run
@@ -468,7 +510,10 @@ What this says:
 - **The human sees one question at a time in the terminal**, with the frame
   saved to `output/review/` to open. The paused state is held in memory, so
   quitting mid-run loses the answers given so far.
-- One video, one unseen game. Every result is from game 3 alone.
+- One video, one unseen game. Every result is from game 3 alone, and from
+  before the move to 14 classes: the LLM's new answer format, and how well it
+  tells `pre_game`, `game_end` and `finishing_blow` from one frame, have not
+  been measured. The game-3 hand labels do not contain those three classes yet.
 - The first LLM sees one frame per segment. Only the context agent looks at
   neighbouring frames, and only for disputed segments, up to 4 frames.
 - The two LLMs are coordinated by fixed code. They do not talk to each other.
@@ -492,3 +537,37 @@ What this says:
   Only `classes.py`, `CLASSES.md`, the model files and the "game" grouping are
   specific to Smash; keep it that way while building
 - A web review UI, or community reviewers
+
+## After the first demo (order agreed with RunItBack, 2026-11-27 to 29)
+
+RunItBack's own plan is in its `docs/DEVELOPMENT.md`, "Labelling loop". The
+principle both repos follow: detection and models *propose*, a person
+*confirms*, and code *refuses* anything unconfirmed.
+
+| Step | Where | State on 2026-11-29 |
+|---|---|---|
+| Label editing in RunItBack's tool; `source: human` on what a person decides | RunItBack | Done |
+| Three new classes in the tool, training and inference | RunItBack | Done |
+| 14 classes here: class list, LLM answer format, save check | Here | Done (decision 17). Not measured |
+| Gold-game guards | Both | Done (decision 19; RunItBack refuses gold files in training) |
+| Threshold chosen on one game, checked on another | Here | Built and unit-tested (decision 20). Not run on real gold games: none exists yet |
+| Relabel `XUkRx6CpL04` with the three new classes | RunItBack, owner approves the times | Not done |
+| Retrain: a 14-class model, trained on all of `XUkRx6CpL04` | RunItBack | Not done |
+| Hand-label game 1 of two gold videos, blind | Owner | Not done. Chosen: `g5T1i-l9rrY` and `QgVHJs1CWU0` |
+| **First unseen-video results** on the two gold games: draft both, choose the threshold on one, check it on the other | Here | Waits on the three rows above. A paid LLM run (about 200 calls a game), so it waits for the owner's approval |
+| Decide from those numbers: the threshold, whether "model and LLM agree -> accept" is safe enough, and whether drafts save enough time to build the rest | Owner | - |
+| Game bounds, the skeleton file, the review screen with spot checks | RunItBack | After the gold results |
+| Read game bounds from a skeleton; mark a random sample of accepted segments `spot_check` | Here | After the gold results |
+| Draft training videos, reviewed in RunItBack's tool | Both | Last |
+
+Agreed with RunItBack for the later steps, not built here yet:
+- **Spot checks.** This pipeline marks a seeded random sample of accepted
+  segments `spot_check: true` and records the seed and rate in `produced_by`.
+  The review screen sets each to `"confirmed"` or `"corrected"`. `"corrected"`
+  means the class was wrong; a boundary-only fix is `"confirmed"`. The verdict
+  is never guessed from `source`.
+- **Route on the LLM's answer, not the model's confidence**, if the gold
+  numbers support it. On game 3 the second model's confidence was a poor
+  guide (at 0.40 it accepted 8 segments, 4.5 s, and 44.4% of that time was wrong).
+- **A community web labeller** is planned as a separate repo. It labels from
+  nothing and does not use this pipeline.

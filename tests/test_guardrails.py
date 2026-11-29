@@ -33,8 +33,13 @@ def test_empty_or_wrong_type_is_refused():
 
 
 def test_unknown_class_is_refused():
-    errors = check([seg(100, 110, "finishing_blow")])
-    assert errors == ["segment 0 (100.00-110.00): class 'finishing_blow' is not one of the 11 classes"]
+    errors = check([seg(100, 110, "flying_kick")])
+    assert errors == ["segment 0 (100.00-110.00): class 'flying_kick' is not one of the 14 classes"]
+
+
+@pytest.mark.parametrize("cls", ["pre_game", "game_end", "finishing_blow"])
+def test_the_three_classes_added_in_2026_are_accepted(cls):
+    assert check([seg(100, 110, cls)]) == []
 
 
 def test_missing_or_bad_source_is_refused():
@@ -139,3 +144,13 @@ def test_llm_names_must_be_plain_names():
     assert len(check_llm_names("../../x", "v1_abcd1234")) == 1
     assert len(check_llm_names("some-model", "a prompt id")) == 1
     assert len(check_llm_names(None, 7)) == 2
+
+
+def test_unlabelled_seconds_counts_gaps_once_and_ignores_overlaps():
+    from labeler.guardrails import unlabelled_seconds
+
+    labels = [{"start_sec": 9.0, "end_sec": 12.0}, {"start_sec": 11.0, "end_sec": 13.0}, {"start_sec": 14.0, "end_sec": 25.0}]
+    assert unlabelled_seconds(labels, 10.0, 20.0) == pytest.approx(1.0)   # only 13-14 is uncovered
+    assert unlabelled_seconds([], 10.0, 20.0) == pytest.approx(10.0)
+    assert unlabelled_seconds(None, 10.0, 20.0) == pytest.approx(10.0)
+    assert unlabelled_seconds([{"start_sec": "x", "end_sec": 20.0}, "junk"], 10.0, 20.0) == pytest.approx(10.0)

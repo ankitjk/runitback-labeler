@@ -12,8 +12,10 @@ from pathlib import Path
 import cv2
 from mcp.server.fastmcp import FastMCP, Image
 
-from labeler import config
-from labeler.guardrails import check_llm_names, check_video_id, draft_path, model_file_sha256, validate_segments
+from labeler import config, label_files
+from labeler.guardrails import (
+    check_llm_names, check_video_id, draft_path, model_file_sha256, unlabelled_seconds, validate_segments,
+)
 from labeler.inference import SceneModel
 
 mcp = FastMCP("runitback-labeler", log_level="WARNING")
@@ -46,21 +48,31 @@ def _video_path(video_id: str) -> Path:
 
 
 def game_bounds(video_id: str, game_number: int) -> dict:
-    """A game's start, end and stage. Reads the ground-truth file but never its labels."""
-    check_video_id(video_id)
-    truth_file = config.GROUND_TRUTH_DIR / f"{video_id}.json"
-    if not truth_file.is_file():
-        raise ValueError(f"no game list for {video_id!r}")
-    truth = json.loads(truth_file.read_text())
-    for game in truth.get("games", []):
-        if game.get("game_number") == game_number:
-            return {
-                "video_path": truth.get("video_path", f".video_cache/{video_id}.mp4"),
-                "stage": game.get("stage", "unknown"),
-                "start_sec": float(game["start_sec"]),
-                "end_sec": float(game["end_sec"]),
-            }
-    raise ValueError(f"video {video_id!r} has no game {game_number!r}")
+    """A game's start, end and stage, and the video's role. Reads the hand-label file but never returns its labels.
+
+    A gold game is labelled by hand before any draft of it exists, so that the
+    person labelling it is not steered by a draft. This refuses a gold game
+    whose hand labels do not yet cover it from start to end, which stops every
+    tool that would draft it. A game saved part-way through is still refused.
+    """
+    truth, role = label_files.load(video_id)
+    game = label_files.find_game(truth, video_id, game_number)
+    start, end = float(game["start_sec"]), float(game["end_sec"])
+    if role == label_files.GOLD:
+        missing = unlabelled_seconds(game.get("labels"), start, end)
+        if missing > config.GOLD_MAX_UNLABELLED_SEC:
+            raise ValueError(
+                f"game {game_number} of gold video {video_id!r} is not fully hand-labelled yet "
+                f"({missing:.1f} s of its {end - start:.1f} s has no label); "
+                "a gold game is labelled by hand before any draft of it is made"
+            )
+    return {
+        "video_path": truth.get("video_path", f".video_cache/{video_id}.mp4"),
+        "stage": game.get("stage", "unknown"),
+        "start_sec": start,
+        "end_sec": end,
+        "role": role,
+    }
 
 
 def _sample_times(start: float, end: float, fps: float) -> list[float]:
@@ -141,7 +153,8 @@ def predict_segments(video_id: str, game_number: int, sample_fps: int | None = N
     default if omitted), classifies each frame, and merges neighbouring frames
     with the same class. Each segment has class, start_sec, end_sec,
     mean_confidence, min_confidence and n_frames. The result also names the
-    scene model used (scene_model, scene_model_sha256).
+    scene model used (scene_model, scene_model_sha256) and the video's role
+    (training or gold). A gold game that is not fully hand-labelled yet is refused.
     """
     video = _video_path(video_id)
     bounds = game_bounds(video_id, game_number)
@@ -152,7 +165,10 @@ def predict_segments(video_id: str, game_number: int, sample_fps: int | None = N
 
     cache_file = config.OUTPUT_DIR / "cache" / f"predictions_{video_id}_g{game_number}_{fps}fps_{model.fingerprint}.json"
     if cache_file.is_file():
-        return {**json.loads(cache_file.read_text()), **_scene_model_record()}
+        cached = json.loads(cache_file.read_text())
+        # A cached result is reused only if the game's bounds have not been changed since.
+        if (cached.get("start_sec"), cached.get("end_sec")) == (bounds["start_sec"], bounds["end_sec"]):
+            return {**cached, "role": bounds["role"], **_scene_model_record()}
 
     times = _sample_times(bounds["start_sec"], bounds["end_sec"], fps)
     predictions, batch = [], []
@@ -177,7 +193,7 @@ def predict_segments(video_id: str, game_number: int, sample_fps: int | None = N
         "segments": _merge(times, predictions, bounds["start_sec"], bounds["end_sec"], fps),
     }
     _write_json(cache_file, result)
-    return {**result, **_scene_model_record()}
+    return {**result, "role": bounds["role"], **_scene_model_record()}
 
 
 @mcp.tool()
@@ -213,10 +229,11 @@ def save_draft_labels(
 ) -> dict:
     """Check a game's draft labels and, only if every check passes, write them under output/.
 
-    Each segment needs start_sec, end_sec, class (one of the 11 scene classes)
+    Each segment needs start_sec, end_sec, class (one of the 14 scene classes)
     and source (model, llm or human). llm_model and llm_prompt_id name the LLM
     and prompt that gave the second opinions, if one was used; they are recorded
-    in the draft beside the scene model. Returns {"saved": true, "path": ...} or
+    in the draft beside the scene model. A gold video's draft is marked
+    "role": "gold": it is for measuring, never for training. Returns {"saved": true, "path": ...} or
     {"saved": false, "errors": [...]} listing every broken rule.
     """
     _video_path(video_id)
@@ -242,6 +259,9 @@ def save_draft_labels(
     draft = {
         "video_id": video_id,
         "video_path": bounds["video_path"],
+        # A gold video's draft is for measuring only. Marked gold, RunItBack's
+        # training refuses it even if the file is copied into its label folder.
+        **({"role": label_files.GOLD} if bounds["role"] == label_files.GOLD else {}),
         "games": [
             {
                 "game_number": game_number,

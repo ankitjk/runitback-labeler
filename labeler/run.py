@@ -33,8 +33,6 @@ def describe(segment: dict) -> str:
         return "accepted: model and LLM agree" if asked else "accepted: model alone"
     if not asked:
         return "deferred: no LLM was asked"
-    if segment["llm_zoom"]:
-        return "deferred: LLM saw a finishing-blow zoom"
     if segment["llm_label"] is None:
         return "deferred: LLM's answer failed the checks"
     return "deferred: model and LLM disagree"
@@ -49,8 +47,6 @@ def question_text(q: dict, frame_file) -> str:
     ]
     if q["llm_label"]:
         lines.append(f"  2  {q['llm_label']}  (LLM: {q['llm_reason']})")
-    elif q["llm_zoom"]:
-        lines.append(f"     The LLM saw a finishing-blow zoom and gave no class ({q['llm_reason']})")
     else:
         lines.append("     The LLM gave no usable answer")
     lines.append("  s  skip (leave it marked for review)   or type a class name")

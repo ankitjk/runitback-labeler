@@ -74,7 +74,7 @@ def test_training_games_are_refused():
 
 
 def with_llm(segments, *labels):
-    return [{**s, "llm_label": label, "llm_zoom": False, "llm_error": None if label else "bad"}
+    return [{**s, "llm_label": label, "llm_error": None if label else "bad"}
             for s, label in zip(segments, labels)]
 
 
@@ -123,9 +123,9 @@ def test_the_llm_report_names_the_model_and_the_prompt():
     assert "some-model, prompt v1_abcd1234" in "\n".join(ev._llm_markdown(report, 0.5, 0.8))
 
 
-def test_a_zoom_is_neither_an_agreement_nor_a_disagreement():
+def test_an_unusable_answer_is_neither_an_agreement_nor_a_disagreement():
     points, m = llm_case()
-    m = [{**s, "llm_zoom": True} for s in m]
+    m = [{**s, "llm_label": None} for s in m]
     assert ev.agreement(points, m)[0]["sec"] == 0.0
     assert ev.disagreement(points, m)["sec"] == 0.0
 
@@ -164,3 +164,173 @@ def test_an_unknown_model_has_no_unseen_games_so_nothing_is_scored(tmp_path, mon
     monkeypatch.setattr(ev.config, "MODEL_NAME", "mystery")
     with pytest.raises(ValueError, match="not an unseen game"):
         ev.load_truth("XUkRx6CpL04", 3)
+
+
+# --- Gold videos: which model may be scored on which game ---
+
+GOLD_VIDEO = "GOLDvideo01"
+TRAIN_VIDEO = "TRAINvideo1"
+
+
+@pytest.fixture
+def label_folders(tmp_path, monkeypatch):
+    """A training video with games 1-2 and a gold video with game 1, in temporary folders."""
+    training, gold = tmp_path / "raw_labels", tmp_path / "gold_labels"
+    training.mkdir()
+    gold.mkdir()
+    monkeypatch.setattr(ev.config, "GROUND_TRUTH_DIR", training)
+    monkeypatch.setattr(ev.config, "GOLD_LABELS_DIR", gold)
+    labels = [{"start_sec": 0.0, "end_sec": 1.0, "class": "both_grounded"}]
+    games = [{"game_number": n, "start_sec": 0.0, "end_sec": 1.0, "labels": labels} for n in (1, 2)]
+    (training / f"{TRAIN_VIDEO}.json").write_text(ev.json.dumps({"video_id": TRAIN_VIDEO, "games": games}))
+    (gold / f"{GOLD_VIDEO}.json").write_text(ev.json.dumps({"video_id": GOLD_VIDEO, "role": "gold", "games": games[:1]}))
+    return tmp_path
+
+
+def use_model(monkeypatch, folder):
+    monkeypatch.setattr(ev.config, "MODEL_DIR", folder)
+    monkeypatch.setattr(ev.config, "MODEL_NAME", folder.name)
+
+
+def run_record(train, test=()):
+    return ev.json.dumps({"split": {"train_games": list(train), "test_games": list(test)}})
+
+
+def test_a_gold_game_is_scored_when_the_model_trained_on_none_of_that_video(label_folders, monkeypatch):
+    use_model(monkeypatch, model_folder(label_folders, "run", run_record=run_record([f"{TRAIN_VIDEO}:1", f"{TRAIN_VIDEO}:2"])))
+    assert ev.check_may_score(GOLD_VIDEO, 1) == "gold"
+    assert ev.load_truth(GOLD_VIDEO, 1)[0]["class"] == "both_grounded"
+
+
+def test_a_gold_game_is_refused_when_the_model_trained_on_any_game_of_that_video(label_folders, monkeypatch):
+    # Game 2 of the gold video was trained on: game 1 is no longer unseen-video data for this model.
+    use_model(monkeypatch, model_folder(label_folders, "run", run_record=run_record([f"{GOLD_VIDEO}:2"])))
+    with pytest.raises(ValueError, match="trained on"):
+        ev.check_may_score(GOLD_VIDEO, 1)
+
+
+def test_a_gold_game_is_refused_when_nothing_records_the_models_training(label_folders, monkeypatch):
+    use_model(monkeypatch, model_folder(label_folders, "no_record"))
+    with pytest.raises(ValueError, match="nothing records"):
+        ev.check_may_score(GOLD_VIDEO, 1)
+    # A run record that lists only held-out games says nothing about training either.
+    use_model(monkeypatch, model_folder(label_folders, "old_record", run_record='{"split": {"test_games": []}}'))
+    with pytest.raises(ValueError, match="nothing records"):
+        ev.check_may_score(GOLD_VIDEO, 1)
+    # An empty list is not a record: it would open every gold video to the model.
+    use_model(monkeypatch, model_folder(label_folders, "empty_record", content=b"another", run_record=run_record([])))
+    with pytest.raises(ValueError, match="nothing records"):
+        ev.check_may_score(GOLD_VIDEO, 1)
+
+
+def test_a_gold_video_cannot_be_passed_off_under_another_spelling_of_its_id(label_folders, monkeypatch):
+    use_model(monkeypatch, model_folder(label_folders, "run", run_record=run_record([f"{GOLD_VIDEO}:2"])))
+    with pytest.raises(ValueError):  # refused whether or not the file system ignores letter case
+        ev.check_may_score(GOLD_VIDEO.lower(), 1)
+
+
+def test_a_listed_models_training_games_come_from_config_not_from_a_file_in_its_folder(label_folders, monkeypatch):
+    model = model_folder(label_folders, "listed", run_record=run_record([f"{TRAIN_VIDEO}:1"]))
+    use_model(monkeypatch, model)
+    monkeypatch.setattr(ev.config, "TRAINED_GAMES_BY_MODEL", {ev.model_file_sha256(model): frozenset({(GOLD_VIDEO, 1)})})
+    with pytest.raises(ValueError, match="trained on"):
+        ev.check_may_score(GOLD_VIDEO, 1)
+
+
+def test_a_training_videos_game_still_needs_to_be_held_out(label_folders, monkeypatch):
+    use_model(monkeypatch, model_folder(label_folders, "run", run_record=run_record([f"{TRAIN_VIDEO}:1"], [f"{TRAIN_VIDEO}:2"])))
+    assert ev.check_may_score(TRAIN_VIDEO, 2) == "training"
+    with pytest.raises(ValueError, match="not an unseen game"):
+        ev.check_may_score(TRAIN_VIDEO, 1)
+
+
+def test_the_real_heldout_model_is_listed_as_trained_on_games_1_and_2():
+    assert ev.config.TRAINED_GAMES_BY_MODEL[ev.config.HELDOUT_G3_SHA256] == {("XUkRx6CpL04", 1), ("XUkRx6CpL04", 2)}
+
+
+# --- The threshold: chosen on one game, checked on another ---
+
+def sweep_row(threshold, accepted_sec, wrong_sec, segments=1):
+    return {"threshold": threshold, "accepted_segments": segments, "second_opinion_segments": 0,
+            "coverage": accepted_sec / 100, "accepted_sec": accepted_sec, "wrong_sec": wrong_sec,
+            "auto_accept_error": wrong_sec / accepted_sec if accepted_sec else None}
+
+
+def test_the_chosen_threshold_is_the_lowest_whose_accepted_time_is_under_the_limit():
+    rows = [sweep_row(0.0, 100, 30), sweep_row(0.3, 60, 9), sweep_row(0.4, 40, 3), sweep_row(0.5, 20, 0)]
+    assert ev.choose_threshold(rows, 0.10) == 0.4          # 0.3 is 15% wrong, 0.4 is 7.5%
+    assert ev.choose_threshold(rows, 0.20) == 0.3
+    assert ev.choose_threshold(list(reversed(rows)), 0.10) == 0.4  # the order of the rows does not matter
+
+
+def test_exactly_at_the_limit_is_not_under_it():
+    assert ev.choose_threshold([sweep_row(0.3, 50, 5), sweep_row(0.4, 40, 3)], 0.10) == 0.4
+
+
+def test_no_threshold_is_chosen_when_none_qualifies():
+    assert ev.choose_threshold([sweep_row(0.3, 60, 30), sweep_row(0.9, 0, 0)], 0.10) is None  # nothing accepted is no evidence
+
+
+def game_report(video, role, rows, llm_rows=None):
+    report = {"video_id": video, "game_number": 1, "role": role, "labelled_sec": 100.0, "sample_fps": 2,
+              "scene_model": "m", "scene_model_sha256": "abc", "sweep": rows}
+    if llm_rows is not None:
+        report["llm"] = {"sweep": llm_rows, "agreement": [{"where": "all classes", "sec": 40.0, "wrong_sec": 8.0, "error": 0.2}]}
+    return report
+
+
+def test_the_pair_report_chooses_on_the_first_game_only_and_reads_the_second():
+    a = game_report("VID_A", "gold", [sweep_row(0.3, 60, 9), sweep_row(0.4, 40, 2)])
+    b = game_report("VID_B", "gold", [sweep_row(0.3, 50, 2), sweep_row(0.4, 30, 9)])
+    pair = ev.pair_report(a, b, 0.10)
+    # Game B alone would have picked 0.3. It has no say: 0.4 comes from game A.
+    assert pair["threshold"] == 0.4
+    assert pair["games"]["chosen_on"]["model_alone"]["auto_accept_error"] == pytest.approx(0.05)
+    assert pair["games"]["checked_on"]["model_alone"]["auto_accept_error"] == pytest.approx(0.3)
+    text = ev.pair_markdown(pair)
+    assert "Chosen threshold: 0.40" in text and "30.0%" in text and "VID_B game 1 (gold)" in text
+    assert "changes nothing" in text
+
+
+def test_the_pair_report_says_so_when_no_threshold_qualifies():
+    a = game_report("VID_A", "gold", [sweep_row(0.3, 60, 30)])
+    pair = ev.pair_report(a, game_report("VID_B", "gold", [sweep_row(0.3, 50, 0)]), 0.10)
+    assert pair["threshold"] is None and "model_alone" not in pair["games"]["checked_on"]
+    assert "No threshold meets the rule" in ev.pair_markdown(pair)
+
+
+def test_the_pair_report_carries_the_llm_rows_when_an_llm_was_used():
+    llm_row = {"threshold": 0.4, "accepted_model_alone": 3, "accepted_llm_agrees": 5, "left_for_human": 9,
+               "coverage": 0.5, "accepted_sec": 50.0, "wrong_sec": 10.0, "auto_accept_error": 0.2}
+    a = game_report("VID_A", "gold", [sweep_row(0.4, 40, 2)], [llm_row])
+    b = game_report("VID_B", "gold", [sweep_row(0.4, 30, 9)], [llm_row])
+    pair = ev.pair_report(a, b, 0.10)
+    assert pair["games"]["checked_on"]["with_llm"]["accepted_llm_agrees"] == 5
+    assert pair["games"]["checked_on"]["agreement"]["error"] == 0.2
+    assert "LLM agrees" in ev.pair_markdown(pair)
+
+
+def test_the_threshold_cannot_be_checked_on_the_game_it_was_chosen_on():
+    import asyncio
+
+    with pytest.raises(ValueError, match="different game"):
+        asyncio.run(ev.run_pair(("VID_A", 1), ("VID_A", 1), None, None))
+
+
+def test_a_pair_is_refused_before_any_work_if_either_game_may_not_be_scored(label_folders, monkeypatch):
+    import asyncio
+
+    use_model(monkeypatch, model_folder(label_folders, "run", run_record=run_record([f"{TRAIN_VIDEO}:1"], [f"{TRAIN_VIDEO}:2"])))
+    with pytest.raises(ValueError, match="not an unseen game"):
+        asyncio.run(ev.run_pair((GOLD_VIDEO, 1), (TRAIN_VIDEO, 1), None, None))
+
+
+def test_parse_game():
+    assert ev.parse_game("XUkRx6CpL04:3") == ("XUkRx6CpL04", 3)
+    for bad in ("XUkRx6CpL04", "3", ":3", "XUkRx6CpL04:three"):
+        with pytest.raises(ValueError):
+            ev.parse_game(bad)
+
+
+def test_the_sweep_reaches_high_thresholds():
+    assert 0.8 in ev.SWEEP_THRESHOLDS and max(ev.SWEEP_THRESHOLDS) == 0.95

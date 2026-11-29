@@ -36,8 +36,8 @@ were skipped.
    `INTER_LINEAR`, BGR to RGB, divide by 255, ImageNet mean and std, NCHW
    float32.
 7. **Routing matches the decisions.** `respawning` and `one_on_ledge` are
-   never accepted on the model alone. An invalid LLM answer and a
-   finishing-blow flag both go to the human. The context agent's limits (frame
+   never accepted on the model alone. An invalid LLM answer goes
+   to the human. The context agent's limits (frame
    count, time window, `get_frame` only) are checked in the code that runs its
    tool calls, with unit tests, and its answer is accepted only when it
    matches the model's or the first LLM's class. Deferred segments carry

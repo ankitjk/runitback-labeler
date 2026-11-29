@@ -32,7 +32,8 @@ files only**, never by importing its code:
 
 | What | Path |
 |------|------|
-| Human labels (ground truth) | `~/Projects/RunItBack/data/scene_classifier/raw_labels/<video_id>.json` |
+| Human labels, training videos | `~/Projects/RunItBack/data/scene_classifier/raw_labels/<video_id>.json` |
+| Human labels, gold (test-only) videos | `~/Projects/RunItBack/data/scene_classifier/gold_labels/<video_id>.json`, marked `"role": "gold"` |
 | Video | `~/Projects/RunItBack/.video_cache/XUkRx6CpL04.mp4` (~470 MB) |
 | Labelling GUI | `~/Projects/RunItBack/tools/scene_labeler.py` - opens a draft with `--labels <file>` |
 | Model used here | `models/heldout_g3/scene_classifier.onnx` + `class_mapping.json` (this repo, gitignored) |
@@ -72,18 +73,21 @@ Facts checked on 2026-11-24:
   `source: human`. It has no way to mark a segment as reviewed and no review
   screen yet. Details in `docs/DRAFT_FORMAT.md`.
 
-## The 11 scene classes
+## The 14 scene classes
 
 `non_gameplay, both_grounded, one_airborne, both_airborne, one_offstage,
 both_offstage, one_on_ledge, both_on_ledge, one_knocked_down,
-both_knocked_down, respawning`
+both_knocked_down, respawning, pre_game, game_end, finishing_blow`
+
+The last three were added on 2026-11-29 (RunItBack added them on 2026-11-26).
+They describe the whole screen and are checked before the player states.
 
 **Definitions, tie-break ranking and open questions: `CLASSES.md`.** Use it
 for the LLM prompt and the review screen; don't paraphrase it from memory.
 
 The model knows only the classes that had enough training frames. **Always
 read its output order from `class_mapping.json`** (`{"0": "both_airborne", ...}`).
-Never hardcode it: RunItBack has an open bug (ISSUE-017) from doing exactly that.
+Never hardcode it: RunItBack had a bug (ISSUE-017, fixed 2026-11-27) from doing exactly that.
 
 ## Model inference (match RunItBack exactly)
 
@@ -159,5 +163,10 @@ are training checkpoints, not needed here.
   `~/.zprofile`). Never write a key into a file in this repo, including `.env`
   if it could be committed. A key committed by mistake stays in git history for good.
 - **Never commit** videos, extracted frames, model files or `output/`. They are gitignored.
+- **Gold videos are for testing only.** Never draft a gold game before it is
+  fully hand-labelled, never score a model on a gold video if it trained on
+  any game of that video (or on any game it trained on), and never treat a
+  gold game's draft as training data. All three are checked in code (PLAN.md
+  decision 19).
 - **Be honest about numbers.** Report measured results only, and say when
   something wasn't measured. This project will be shown publicly.

@@ -81,7 +81,7 @@ class FakeLLM:
         self.asked.append(t_sec)
         assert await get_jpeg() == b"jpeg"
         label = self.answers[t_sec]
-        return {"llm_label": label, "llm_zoom": False, "llm_reason": "because" if label else "",
+        return {"llm_label": label, "llm_reason": "because" if label else "",
                 "llm_error": None if label else "bad answer"}
 
 
@@ -111,7 +111,7 @@ def test_with_an_llm_segments_take_all_three_routes(monkeypatch):
     assert client.saved[1]["llm_label"] == "respawning" and client.saved[1]["llm_reason"] == "because"
     assert client.saved[2]["llm_label"] == "both_airborne"
     assert "llm_label" not in client.saved[3] and "llm_reason" not in client.saved[3]
-    assert all("llm_error" not in s and "llm_zoom" not in s for s in client.saved)
+    assert all("llm_error" not in s for s in client.saved)
 
 
 def test_a_deferred_segment_can_carry_the_llm_label_and_says_so(monkeypatch):
@@ -185,7 +185,7 @@ def test_an_answer_that_is_not_a_class_is_refused_by_the_node(monkeypatch):
 
     graph, client, state = disputed_run(monkeypatch, 1, max_questions=5)
     with pytest.raises(ValueError):
-        asyncio.run(graph.ainvoke(Command(resume="finishing_blow"), config=RUN))
+        asyncio.run(graph.ainvoke(Command(resume="flying_kick"), config=RUN))
     assert client.saved is None
 
 
@@ -203,7 +203,8 @@ def test_human_choice():
     assert human_choice(" 2 ", segment) == "both_airborne"
     assert human_choice("Respawning", segment) == "respawning"
     assert human_choice("s", segment) == SKIP
-    assert human_choice("finishing_blow", segment) is None
+    assert human_choice("finishing_blow", segment) == "finishing_blow"  # a class since 2026-11-29
+    assert human_choice("flying_kick", segment) is None
     assert human_choice("3", segment) is None
     assert human_choice("2", {"model_label": "one_airborne", "llm_label": None}) is None
 

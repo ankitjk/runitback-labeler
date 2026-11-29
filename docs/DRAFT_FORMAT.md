@@ -53,7 +53,7 @@ segment:
 | Field | Meaning |
 |---|---|
 | `start_sec`, `end_sec` | The segment's time range, in seconds from the start of the video |
-| `class` | One of the 11 scene classes in `CLASSES.md` |
+| `class` | One of the 14 scene classes in `CLASSES.md` |
 
 ### Fields this pipeline adds
 
@@ -80,12 +80,18 @@ Each game also carries `produced_by`, which records what made the draft:
 The MCP server fills in the scene model itself, from the model file in its
 model folder; the caller cannot set it.
 
+A draft of a game from a *gold* video also carries `"role": "gold"` at the top
+of the file. A gold video is test data only, so its draft exists to be scored
+against the hand labels, never to be reviewed and trained on. RunItBack's
+training refuses any file marked gold, so the mark protects the draft even if
+it is copied into a label folder by mistake.
+
 ## Checks before a draft is written
 
-Done in code inside `save_draft_labels` (`labeler/guardrails.py`). If any check
+Done in code inside `save_draft_labels` (the rules are in `labeler/guardrails.py`; the two that need files are in `labeler/server.py`). If any check
 fails, nothing is written and the error names the segment and the rule.
 
-- every `class` is one of the 11 (this pipeline writes only its 11 classes; `finishing_blow` is refused)
+- every `class` is one of the 14
 - every `source` is `model`, `llm` or `human`
 - every segment ends after it starts and lies inside the game's bounds (0.05 s tolerance)
 - segments are sorted and do not overlap
@@ -93,6 +99,7 @@ fails, nothing is written and the error names the segment and the rule.
 - the file's path resolves to inside `output/`
 - the LLM's name and prompt id, if given, are plain names (letters, digits, `.`, `_`, `-`)
 - the scene model's file exists, so `produced_by` can be filled in
+- for a gold video, the game's hand labels already cover it from start to end, with at most 2 s unlabelled (a gold game is labelled before any draft of it is made)
 
 ## Opening a draft in the GUI
 
@@ -136,8 +143,8 @@ flag and both proposals go with it. A kept piece also keeps `mean_confidence`
 and `min_confidence`, which were measured over the original, longer segment.
 
 RunItBack's tool gained three classes after this check (`pre_game`,
-`game_end`, `finishing_blow`). This pipeline does not write them yet, and its
-save check would refuse a draft in which a person had used one.
+`game_end`, `finishing_blow`). This pipeline has used the same 14 classes
+since 2026-11-29.
 
 A later pipeline run on the same game cannot undo this work: the save check
 refuses to change or remove a `source: human` segment.

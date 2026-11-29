@@ -1,8 +1,9 @@
-"""The first-opinion LLM: one frame in, what each player is doing out.
+"""The first-opinion LLM: one frame in, what the frame shows out.
 
-The LLM never picks the scene class. It reports each player's state, and
+The LLM never names a scene class from the player states. It reports which
+kind of screen the frame is and, for plain gameplay, each player's state.
 `check_answer` (plain code) checks the answer and works out the class with the
-ranking in classes.py. An answer that fails any check has no class.
+rules in classes.py. An answer that fails any check has no class.
 """
 
 import asyncio
@@ -13,29 +14,33 @@ import re
 from pathlib import Path
 
 from labeler import config
-from labeler.classes import PLAYER_STATES, scene_from_states
+from labeler.classes import GAMEPLAY, PLAYER_STATES, SCREENS, scene_from_states
 
 # Change this when the prompt or the answer format changes, so old cached answers are not reused.
-PROMPT_VERSION = "v1"
+# v2 (2026-11-29): 14 classes; "screen" replaces the gameplay and finishing_blow_zoom flags.
+PROMPT_VERSION = "v2"
 MAX_REASON_CHARS = 300
 RETRY_WAITS_SEC = (5, 15, 30, 60, 60)
 
 ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
-        "gameplay": {"type": "boolean"},
-        "finishing_blow_zoom": {"type": "boolean"},
+        "screen": {"type": "string", "enum": list(SCREENS)},
         "state_a": {"type": "string", "enum": list(PLAYER_STATES), "nullable": True},
         "state_b": {"type": "string", "enum": list(PLAYER_STATES), "nullable": True},
         "reason": {"type": "string"},
     },
-    "required": ["gameplay", "finishing_blow_zoom", "reason"],
+    "required": ["screen", "reason"],
 }
+
+# The sections of CLASSES.md that go into the prompt. A heading may carry a note
+# after the name, such as "Whole-screen classes (added 2026-11-26)".
+PROMPT_SECTIONS = ("Terms", "Classes", "Whole-screen classes")
 
 
 def _section(markdown: str, heading: str) -> str:
-    """The text under one '## heading' of a markdown file, up to the next '## '."""
-    match = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", markdown, flags=re.M | re.S)
+    """The text under the '## heading' of a markdown file, up to the next '## '."""
+    match = re.search(rf"^## {re.escape(heading)}(?: \([^)\n]*\))?\n(.*?)(?=^## |\Z)", markdown, flags=re.M | re.S)
     if not match:
         raise ValueError(f"CLASSES.md has no section '## {heading}'")
     return match.group(1).strip()
@@ -49,23 +54,23 @@ def build_prompt(classes_md: str | None = None) -> str:
         "You are looking at one frame from a video of a two-player Super Smash Bros. Ultimate match. "
         "Report what the frame shows. Do not guess what happened before or after it.",
         "Answer with JSON:\n"
-        "- gameplay: false if the frame is not gameplay (see non_gameplay below), otherwise true.\n"
-        "- finishing_blow_zoom: true if the frame is the zoomed-in, slowed-down shot of a strong hit.\n"
+        f"- screen: one of: {', '.join(SCREENS)}. Check in this order. First, is the frame non_gameplay, "
+        "pre_game or game_end (see the whole-screen classes below)? If not, is it a finishing_blow? "
+        f"If it is none of those, answer {GAMEPLAY}.\n"
         f"- state_a, state_b: what each of the two players is doing, each one of: {', '.join(PLAYER_STATES)}. "
-        "Which player is A and which is B does not matter. Leave both out if gameplay is false.\n"
+        f"Which player is A and which is B does not matter. Leave both out unless screen is {GAMEPLAY}.\n"
         "- reason: one short sentence saying what you see that decided it.",
         "If either player is respawning (see the respawning definition below), give that player the state respawning.",
-        "The definitions below describe whole-frame classes. Use them to decide each player's state; "
-        "do not answer with a class name.",
-        "## Terms\n\n" + _section(classes_md, "Terms"),
-        "## Classes\n\n" + _section(classes_md, "Classes"),
+        "The 'Classes' definitions below describe whole-frame classes. Use them to decide each player's state; "
+        "do not answer with one of those class names.",
+        *(f"## {name}\n\n" + _section(classes_md, name) for name in PROMPT_SECTIONS),
     ])
 
 
 def check_answer(text: str) -> dict:
-    """Check the LLM's raw answer in code. Returns llm_label (None if unusable), llm_zoom, llm_reason, llm_error."""
+    """Check the LLM's raw answer in code. Returns llm_label (None if unusable), llm_reason, llm_error."""
     def bad(error: str) -> dict:
-        return {"llm_label": None, "llm_zoom": False, "llm_reason": "", "llm_error": error}
+        return {"llm_label": None, "llm_reason": "", "llm_error": error}
 
     try:
         answer = json.loads(text)
@@ -73,21 +78,17 @@ def check_answer(text: str) -> dict:
         return bad("the answer is not JSON")
     if not isinstance(answer, dict):
         return bad("the answer is not a JSON object")
-    for field in ("gameplay", "finishing_blow_zoom"):
-        if not isinstance(answer.get(field), bool):
-            return bad(f"'{field}' is missing or not true/false")
+    if not isinstance(answer.get("screen"), str):
+        return bad("'screen' is missing or not text")
     if not isinstance(answer.get("reason"), str):
         return bad("'reason' is missing or not text")
     reason = answer["reason"].strip()[:MAX_REASON_CHARS]
 
-    if answer["finishing_blow_zoom"]:
-        # No class fits a zoomed finishing blow yet (CLASSES.md), so there is no label to give.
-        return {"llm_label": None, "llm_zoom": True, "llm_reason": reason, "llm_error": None}
     try:
-        label = scene_from_states(answer["gameplay"], answer.get("state_a"), answer.get("state_b"))
+        label = scene_from_states(answer["screen"], answer.get("state_a"), answer.get("state_b"))
     except ValueError as error:
         return bad(str(error))
-    return {"llm_label": label, "llm_zoom": False, "llm_reason": reason, "llm_error": None}
+    return {"llm_label": label, "llm_reason": reason, "llm_error": None}
 
 
 class GeminiLabeler:

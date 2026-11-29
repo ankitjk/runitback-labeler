@@ -1,6 +1,10 @@
 """Score the pipeline against the human labels for an unseen game.
 
     uv run python -m labeler.evaluate --game 3
+    uv run python -m labeler.evaluate --choose-on VIDEO_A:1 --check-on VIDEO_B:1
+
+The second form chooses the confidence threshold on one game and reports what
+it gives on another, so the reported error is not from the game it was tuned on.
 
 This is the one module outside the MCP server that reads the human labels. It
 is a measuring tool, not part of the pipeline: nothing it reads flows back
@@ -16,14 +20,14 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from labeler import config, routing
+from labeler import config, label_files, routing
 from labeler.classes import CLASSES
 from labeler.graph import frame_time
 from labeler.guardrails import model_file_sha256
 from labeler.mcp_client import LabelerClient
 
 GRID_SEC = 0.1  # the labelling GUI rounded labels to 0.1 s when most of game 3's were made
-SWEEP_THRESHOLDS = [0.0] + [round(0.15 + 0.05 * i, 2) for i in range(15)]  # 0, then 0.15 ... 0.85
+SWEEP_THRESHOLDS = [0.0] + [round(0.15 + 0.05 * i, 2) for i in range(17)]  # 0, then 0.15 ... 0.95
 
 
 def unseen_games(model_dir: Path | None = None) -> frozenset:
@@ -51,17 +55,65 @@ def unseen_games(model_dir: Path | None = None) -> frozenset:
     return frozenset(games)
 
 
-def load_truth(video_id: str, game_number: int) -> list[dict]:
-    if (video_id, game_number) not in unseen_games():
+def trained_games(model_dir: Path | None = None) -> frozenset | None:
+    """The (video, game) pairs the model trained on, or None if nothing records them.
+
+    Looked up like unseen_games: the table in config first, by the model file's
+    hash, then split.train_games in run.json (training and validation games).
+    """
+    model_dir = Path(model_dir or config.MODEL_DIR)
+    sha = model_file_sha256(model_dir)
+    if sha is None:
+        return None
+    if sha in config.TRAINED_GAMES_BY_MODEL:
+        return config.TRAINED_GAMES_BY_MODEL[sha]
+    record = model_dir / "run.json"
+    if not record.exists():
+        return None
+    entries = json.loads(record.read_text()).get("split", {}).get("train_games")
+    if not isinstance(entries, list) or not entries:
+        return None  # an empty list is no record: every model trained on something
+    games = set()
+    for entry in entries:
+        video, _, number = entry.rpartition(":")
+        games.add((video, int(number)))
+    return frozenset(games)
+
+
+def check_may_score(video_id: str, game_number: int, model_dir: Path | None = None) -> str:
+    """Refuse a game the model must not be scored on. Returns the video's role.
+
+    A training video's game: only if the model never trained on that game.
+    A gold video's game: only if the label file says gold (label_files checks
+    that) and the model's record shows it trained on no game of that video.
+    """
+    _, role = label_files.load(video_id)
+    if role == label_files.GOLD:
+        trained = trained_games(model_dir)
+        if trained is None:
+            raise ValueError(
+                f"nothing records which games the model {config.MODEL_NAME} trained on, "
+                f"so it cannot be scored on the gold video {video_id}"
+            )
+        if video_id in {video for video, _ in trained}:
+            raise ValueError(
+                f"the model {config.MODEL_NAME} trained on {video_id}, so that video is not gold for it"
+            )
+    elif (video_id, game_number) not in unseen_games(model_dir):
         raise ValueError(
             f"game {game_number} of {video_id} is not an unseen game for the model "
             f"{config.MODEL_NAME}; scoring it would give a number that means nothing"
         )
-    truth = json.loads((config.GROUND_TRUTH_DIR / f"{video_id}.json").read_text())
-    for game in truth["games"]:
-        if game["game_number"] == game_number:
-            return game["labels"]
-    raise ValueError(f"no game {game_number} in the human labels for {video_id}")
+    return role
+
+
+def load_truth(video_id: str, game_number: int) -> list[dict]:
+    check_may_score(video_id, game_number)
+    truth, _ = label_files.load(video_id)
+    labels = label_files.find_game(truth, video_id, game_number).get("labels")
+    if not labels:
+        raise ValueError(f"game {game_number} of {video_id} has no human labels")
+    return labels
 
 
 def _label_at(labels: list[dict], t: float, key: str):
@@ -212,7 +264,7 @@ def llm_report(points: list[dict], segments: list[dict], model_id: str, prompt_i
         "model_id": model_id,
         "prompt_id": prompt_id,
         "accuracy": llm_accuracy(points, segments),
-        "zoom_segments": sum(bool(s.get("llm_zoom")) for s in segments),
+        "finishing_blow_segments": sum(s.get("llm_label") == "finishing_blow" for s in segments),
         "failed_check_segments": sum(s.get("llm_error") is not None for s in segments),
         "agreement": agreement(points, segments),
         "disagreement": disagreement(points, segments),
@@ -235,13 +287,129 @@ def sampled_frame_accuracy(truth: list[dict], prediction: dict, segments: list[d
     return {"frames": total, "correct": hits, "accuracy": hits / total if total else 0.0}
 
 
+def choose_threshold(rows: list[dict], max_error: float) -> float | None:
+    """The lowest threshold in a sweep whose accepted time is under max_error wrong.
+
+    The lowest, because it accepts the most. None if no threshold qualifies:
+    then nothing should be accepted on the model's word alone.
+    """
+    for row in sorted(rows, key=lambda r: r["threshold"]):
+        if row["auto_accept_error"] is not None and row["auto_accept_error"] < max_error:
+            return row["threshold"]
+    return None
+
+
+def _row_at(rows: list[dict], threshold: float) -> dict:
+    return next(row for row in rows if row["threshold"] == threshold)
+
+
+def pair_report(chosen_on: dict, checked_on: dict, max_error: float) -> dict:
+    """Choose the threshold on one game's report and read off what it gives on the other's.
+
+    The choice uses only the first game and the model alone. The second game
+    is the honest number: nothing about it influenced the choice.
+    """
+    threshold = choose_threshold(chosen_on["sweep"], max_error)
+    result = {
+        "scene_model": chosen_on.get("scene_model"),
+        "scene_model_sha256": chosen_on.get("scene_model_sha256"),
+        "max_error": max_error,
+        "threshold": threshold,
+        "games": {},
+    }
+    for name, report in (("chosen_on", chosen_on), ("checked_on", checked_on)):
+        game = {key: report.get(key) for key in ("video_id", "game_number", "role", "labelled_sec", "sample_fps")}
+        if threshold is not None:
+            game["model_alone"] = _row_at(report["sweep"], threshold)
+            if "llm" in report:
+                game["with_llm"] = _row_at(report["llm"]["sweep"], threshold)
+        if "llm" in report:
+            game["agreement"] = report["llm"]["agreement"][0]
+        result["games"][name] = game
+    return result
+
+
+def pair_markdown(pair: dict) -> str:
+    a, b = pair["games"]["chosen_on"], pair["games"]["checked_on"]
+
+    def name(game: dict) -> str:
+        return f"{game['video_id']} game {game['game_number']} ({game['role']})"
+
+    lines = [
+        "# Threshold: chosen on one game, checked on another",
+        "",
+        f"Scene model: {pair['scene_model']} ({str(pair['scene_model_sha256'])[:12]}).",
+        f"Chosen on: {name(a)}. Checked on: {name(b)}.",
+        "",
+        f"Rule: the lowest threshold in the sweep whose accepted time is under {pair['max_error']:.0%} wrong "
+        "on the first game, counting only segments accepted on the model's word alone.",
+        "",
+    ]
+    if pair["threshold"] is None:
+        lines += [
+            "**No threshold meets the rule on the first game.** Nothing should be accepted on this "
+            "model's word alone, so there is nothing to check on the second game.",
+        ]
+    else:
+        lines += [
+            "**Chosen threshold: "
+            + ("none needed (0.00): every segment the rule allows is accepted**" if pair["threshold"] == 0
+               else f"{pair['threshold']:.2f}**"),
+            "",
+            "The first row is the game the threshold was fitted to, so its error is optimistic. "
+            "The second row is the one to quote.",
+            "",
+            "| Game | Accepted on the model alone | Share of game time | Accepted (s) | Wrong (s) | Error |",
+            "|---|---|---|---|---|---|",
+        ]
+        for label, game in (("Chosen on", a), ("Checked on", b)):
+            row = game["model_alone"]
+            lines.append(
+                f"| {label}: {name(game)} | {row['accepted_segments']} segments | {_pct(row['coverage'])} "
+                f"| {row['accepted_sec']} | {row['wrong_sec']} | {_pct(row['auto_accept_error'])} |"
+            )
+        if "with_llm" in a and "with_llm" in b:
+            lines += [
+                "",
+                "With the LLM step added (accepted = the model alone, or the LLM asked and agreeing):",
+                "",
+                "| Game | Model alone | LLM agrees | Left for the human | Share of game time | Accepted (s) | Wrong (s) | Error |",
+                "|---|---|---|---|---|---|---|---|",
+            ]
+            for label, game in (("Chosen on", a), ("Checked on", b)):
+                row = game["with_llm"]
+                lines.append(
+                    f"| {label}: {name(game)} | {row['accepted_model_alone']} | {row['accepted_llm_agrees']} "
+                    f"| {row['left_for_human']} | {_pct(row['coverage'])} | {row['accepted_sec']} "
+                    f"| {row['wrong_sec']} | {_pct(row['auto_accept_error'])} |"
+                )
+    if "agreement" in a and "agreement" in b:
+        lines += [
+            "",
+            "Where the model and the LLM give the same class, whatever the threshold:",
+            "",
+            "| Game | Agreed (s) | Wrong (s) | Error |",
+            "|---|---|---|---|",
+        ]
+        for label, game in (("Chosen on", a), ("Checked on", b)):
+            row = game["agreement"]
+            lines.append(f"| {label}: {name(game)} | {row['sec']} | {row['wrong_sec']} | {_pct(row['error'])} |")
+    lines += [
+        "",
+        "This report changes nothing. The pipeline uses a threshold for this model only once a person "
+        "adds it to `THRESHOLD_BY_MODEL` in `labeler/config.py`, under the model's hash.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def _pct(value) -> str:
     return "-" if value is None else f"{value:.1%}"
 
 
 def to_markdown(report: dict) -> str:
     lines = [
-        f"# Evaluation: {report['video_id']} game {report['game_number']}",
+        f"# Evaluation: {report['video_id']} game {report['game_number']}"
+        + (" (gold video)" if report.get("role") == label_files.GOLD else ""),
         "",
         f"Compared every {GRID_SEC} s of the game with the human labels: "
         f"{report['labelled_sec']} s labelled, {report['segments']} model segments "
@@ -270,7 +438,7 @@ def to_markdown(report: dict) -> str:
         f"the threshold and its label is not one of: {never}. Those two classes always go for a "
         f"second opinion, so even with no threshold not everything is accepted. "
         + (
-            "The threshold for this model was chosen on this same game, so the error at the chosen threshold is optimistic."
+            "A threshold has been chosen for this model. If it was chosen on this game, the error at that threshold is optimistic."
             if report.get("scene_model_sha256") in config.THRESHOLD_BY_MODEL
             else "No threshold has been chosen for this model, so the pipeline accepts nothing on its word alone."
         ),
@@ -296,14 +464,14 @@ def _llm_markdown(llm: dict, model_accuracy: float, ceiling: float) -> list[str]
         f"## With the first-opinion LLM ({llm['model_id']}, prompt {llm['prompt_id']})",
         "",
         "The LLM was shown the middle frame of every segment, once. Its class is worked out by code "
-        "from the player states it reports.",
+        "from the screen and the player states it reports.",
         "",
         "| Measure | Value |",
         "|---|---|",
         f"| LLM-only accuracy, all game time (every segment takes the LLM's class) | {_pct(llm['accuracy'])} |",
         f"| Model-only accuracy, for comparison | {_pct(model_accuracy)} |",
         f"| Most any labels could score with these segments (segmentation ceiling) | {_pct(ceiling)} |",
-        f"| Segments the LLM flagged as a finishing-blow zoom | {llm['zoom_segments']} |",
+        f"| Segments the LLM labelled finishing_blow | {llm['finishing_blow_segments']} |",
         f"| Segments where the LLM's answer failed the checks | {llm['failed_check_segments']} |",
         "",
         "### When the model and the LLM agree",
@@ -373,6 +541,7 @@ async def evaluate(video_id: str, game_number: int, sample_fps: int | None = Non
         "video_id": video_id,
         "game_number": game_number,
         "sample_fps": prediction["sample_fps"],
+        "role": prediction.get("role", label_files.TRAINING),
         "scene_model_sha256": prediction.get("scene_model_sha256"),
         "segments": len(segments),
         "labelled_sec": round(len(points) * GRID_SEC, 1),
@@ -384,35 +553,93 @@ async def evaluate(video_id: str, game_number: int, sample_fps: int | None = Non
     }
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Score the pipeline against the human labels for an unseen game.")
-    parser.add_argument("--video", default=config.DEFAULT_VIDEO_ID)
-    parser.add_argument("--game", type=int, required=True)
-    parser.add_argument("--fps", type=int, default=None, help="frames sampled per second (default: the project setting)")
-    parser.add_argument("--llm", action="store_true", help="also ask the LLM about every segment and score it")
-    parser.add_argument("--llm-model", default=None, help="LLM model id (default: the project setting)")
-    args = parser.parse_args()
+def parse_game(text: str) -> tuple[str, int]:
+    """ "VIDEO_ID:GAME" -> (video id, game number)."""
+    video, _, number = text.rpartition(":")
+    if not video or not number.isdigit():
+        raise ValueError(f"{text!r} is not VIDEO_ID:GAME, for example XUkRx6CpL04:3")
+    return video, int(number)
 
-    llm = None
-    if args.llm or args.llm_model:
-        from labeler.llm import GeminiLabeler
-        llm = GeminiLabeler(model=args.llm_model)
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", config.MODEL_NAME):  # checked before any work or LLM call
-        raise ValueError(f"model folder name {config.MODEL_NAME!r} cannot be used in a file name")
-    report = asyncio.run(evaluate(args.video, args.game, args.fps, llm))
+
+def _kind(llm) -> str:
+    return f"llm_{llm.model}_{llm.prompt_id}" if llm is not None else "model_only"
+
+
+async def run_report(video_id: str, game_number: int, fps: int | None, llm) -> dict:
+    """Evaluate one game, write its report under output/eval/, and return it."""
+    report = await evaluate(video_id, game_number, fps, llm)
     report["scene_model"] = config.MODEL_NAME
-    markdown = to_markdown(report)
     out_dir = config.OUTPUT_DIR / "eval"
     out_dir.mkdir(parents=True, exist_ok=True)
     # The prompt id is in the file name, so a run with changed definitions writes a new
     # report beside the old one and never replaces it.
     # So is the scene model's name, so measuring a new model keeps the old model's reports.
-    kind = f"llm_{llm.model}_{llm.prompt_id}" if llm is not None else "model_only"
-    stem = f"{args.video}_g{args.game}_{report['sample_fps']}fps_{config.MODEL_NAME}_{kind}"
+    stem = f"{video_id}_g{game_number}_{report['sample_fps']}fps_{config.MODEL_NAME}_{_kind(llm)}"
+    markdown = to_markdown(report)
     (out_dir / f"{stem}.json").write_text(json.dumps(report, indent=2))
     (out_dir / f"{stem}.md").write_text(markdown)
     print(markdown)
     print(f"Saved to {out_dir / stem}.json and .md")
+    return report
+
+
+async def run_pair(chosen_on: tuple[str, int], checked_on: tuple[str, int], fps: int | None, llm) -> dict:
+    """Choose the threshold on one game and check it on another. Both must be games the model may be scored on."""
+    if chosen_on == checked_on:
+        raise ValueError("the threshold must be checked on a different game from the one it is chosen on")
+    for video_id, game_number in (chosen_on, checked_on):  # both checked before any work or LLM call
+        check_may_score(video_id, game_number)
+    reports = [await run_report(*game, fps, llm) for game in (chosen_on, checked_on)]
+    pair = pair_report(reports[0], reports[1], config.MAX_AUTO_ACCEPT_ERROR)
+    out_dir = config.OUTPUT_DIR / "eval"
+    stem = (
+        f"threshold_{chosen_on[0]}_g{chosen_on[1]}_to_{checked_on[0]}_g{checked_on[1]}_"
+        f"{reports[0]['sample_fps']}fps_{config.MODEL_NAME}_{_kind(llm)}"
+    )
+    markdown = pair_markdown(pair)
+    (out_dir / f"{stem}.json").write_text(json.dumps(pair, indent=2))
+    (out_dir / f"{stem}.md").write_text(markdown)
+    print(markdown)
+    print(f"Saved to {out_dir / stem}.json and .md")
+    return pair
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Score the pipeline against the human labels for an unseen game.")
+    parser.add_argument("--video", default=config.DEFAULT_VIDEO_ID)
+    parser.add_argument("--game", type=int, help="score this one game of --video")
+    parser.add_argument("--choose-on", metavar="VIDEO:GAME", help="choose the threshold on this game...")
+    parser.add_argument("--check-on", metavar="VIDEO:GAME", help="...and report what it gives on this one")
+    parser.add_argument("--fps", type=int, default=None, help="frames sampled per second (default: the project setting)")
+    parser.add_argument("--llm", action="store_true", help="also ask the LLM about every segment and score it")
+    parser.add_argument("--llm-model", default=None, help="LLM model id (default: the project setting)")
+    args = parser.parse_args()
+    pair = bool(args.choose_on or args.check_on)
+    if pair and not (args.choose_on and args.check_on):
+        parser.error("--choose-on and --check-on go together")
+    if pair == (args.game is not None):
+        parser.error("give either --game, or --choose-on with --check-on")
+
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", config.MODEL_NAME):  # checked before any work or LLM call
+        raise ValueError(f"model folder name {config.MODEL_NAME!r} cannot be used in a file name")
+    try:
+        games = [parse_game(args.choose_on), parse_game(args.check_on)] if pair else [(args.video, args.game)]
+    except ValueError as error:
+        parser.error(str(error))
+    if pair and games[0] == games[1]:
+        parser.error("the threshold must be checked on a different game from the one it is chosen on")
+    if pair and args.video != config.DEFAULT_VIDEO_ID:
+        parser.error("--video goes with --game; --choose-on and --check-on name their own videos")
+    for video_id, game_number in games:  # refuse a game that must not be scored before an LLM is set up
+        check_may_score(video_id, game_number)
+    llm = None
+    if args.llm or args.llm_model:
+        from labeler.llm import GeminiLabeler
+        llm = GeminiLabeler(model=args.llm_model)
+    if pair:
+        asyncio.run(run_pair(games[0], games[1], args.fps, llm))
+    else:
+        asyncio.run(run_report(args.video, args.game, args.fps, llm))
     if llm is not None:
         print(f"LLM ({llm.model}): {llm.calls_made} new calls ({llm.tokens_in} tokens in, {llm.tokens_out} out), the rest from the cache")
     return 0

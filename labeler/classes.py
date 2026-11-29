@@ -1,9 +1,11 @@
-"""The scene classes and the rule that turns two player states into one class.
+"""The scene classes and the rule that turns what a frame shows into one class.
 
-The rule is the one in CLASSES.md ("How a frame is classified"). It lives in
-code so it is applied the same way every time and can be tested.
+The rule is the one in CLASSES.md ("How a frame is classified" and the order
+of checks under "Whole-screen classes"). It lives in code so it is applied the
+same way every time and can be tested.
 """
 
+# The same 14 classes, in the same order, as RunItBack's label tool.
 CLASSES = (
     "non_gameplay",
     "both_grounded",
@@ -16,7 +18,19 @@ CLASSES = (
     "one_knocked_down",
     "both_knocked_down",
     "respawning",
+    "pre_game",
+    "game_end",
+    "finishing_blow",
 )
+
+# Classes that describe the whole screen, not the players. They are checked
+# first and override every player state.
+WHOLE_SCREEN_CLASSES = ("non_gameplay", "pre_game", "game_end", "finishing_blow")
+
+# What the frame is, before the players are looked at: one of the whole-screen
+# classes, or plain gameplay.
+GAMEPLAY = "gameplay"
+SCREENS = (*WHOLE_SCREEN_CLASSES, GAMEPLAY)
 
 # Highest rank first.
 PLAYER_STATES = ("respawning", "offstage", "on_ledge", "knocked_down", "airborne", "grounded")
@@ -24,10 +38,16 @@ PLAYER_STATES = ("respawning", "offstage", "on_ledge", "knocked_down", "airborne
 SOURCES = ("model", "llm", "human")
 
 
-def scene_from_states(gameplay: bool, state_a: str | None = None, state_b: str | None = None) -> str:
-    """Return the scene class for one frame, given what each player is doing."""
-    if not gameplay:
-        return "non_gameplay"
+def scene_from_states(screen: str, state_a: str | None = None, state_b: str | None = None) -> str:
+    """Return the scene class for one frame.
+
+    `screen` is one of SCREENS. A whole-screen class is the answer on its own;
+    the player states are looked at only for plain gameplay.
+    """
+    if screen not in SCREENS:
+        raise ValueError(f"unknown screen {screen!r}; expected one of {SCREENS}")
+    if screen != GAMEPLAY:
+        return screen
 
     for state in (state_a, state_b):
         if state not in PLAYER_STATES:

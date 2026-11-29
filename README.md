@@ -16,7 +16,7 @@ numbers below are small-sample results, not claims about other videos.
 ## The problem
 
 [RunItBack](https://github.com/ankitjk/RunItBack), a separate project, classifies each moment of a match into
-one of 11 scenes (`both_grounded`, `one_offstage`, `respawning` and so on;
+one of 14 scenes (`both_grounded`, `one_offstage`, `respawning` and so on;
 definitions in [CLASSES.md](CLASSES.md)). Its bottleneck is labelled data:
 
 - Only one video is labelled: 3 games, about 1,580 frames.
@@ -46,15 +46,15 @@ MCP server (only door to data)        LangGraph workflow (typed state)
 ```
 
 One segment is handled per trip round the loop. With `--no-llm`, segments the
-model is not trusted with go straight to `defer`. A finishing-blow zoom, or an
-LLM answer that fails the checks, takes the same path as a disagreement.
+model is not trusted with go straight to `defer`. An LLM answer that fails
+the checks takes the same path as a disagreement.
 
 | Actor | Job | Never does |
 |---|---|---|
 | Small model (ONNX, 8 classes) | Labels 2 frames per second, with a confidence. Neighbouring frames with the same label become one segment | Decide alone on `respawning` or `one_on_ledge`, which it predicts about 5 times too often |
-| LLM (Gemini) | Looks at a segment's middle frame and says what each player is doing, with a one-line reason | Pick the class, decide where a segment goes, touch files |
+| LLM (Gemini) | Looks at a segment's middle frame and says what kind of screen it is and, for gameplay, what each player is doing, with a one-line reason | Pick the class, decide where a segment goes, touch files |
 | Person | Settles disagreements in the terminal: takes the model's label, the LLM's, or types another | - |
-| Code | Turns the LLM's two player states into a class with a fixed ranking, routes every segment, checks everything before a save | - |
+| Code | Turns the LLM's answer into a class with fixed rules (a whole-screen class first, then a ranking of the two player states), routes every segment, checks everything before a save | - |
 
 The coordinator is fixed code, not an LLM. The LLM is called only where
 judgement is needed, and it is asked one narrow question.
@@ -78,15 +78,21 @@ code always runs.
 - **A person's answer is never overwritten.** A later save cannot change or
   drop a segment with `source: human`.
 - **The LLM's answer is checked before use** (`check_answer` in
-  [labeler/llm.py](labeler/llm.py)): it must be well-formed, and each player
-  state must be one of six. An answer that fails has no class and goes to the
-  person. If the LLM names a class directly, it is ignored.
+  [labeler/llm.py](labeler/llm.py)): it must be well-formed, the screen must
+  be one of five and each player state one of six. An answer that fails has
+  no class and goes to the person. The LLM cannot name a player-state class
+  directly: those are worked out by code from the two states.
 - **Every segment records who decided it**: `source` is `model`, `llm` or
   `human`, with the model's label, its confidence, and the LLM's label and
   reason kept beside the final label.
+- **Test videos stay test videos.** A *gold* video is hand-labelled before
+  any draft of it exists and is never trained on. The server refuses to draft
+  a gold game until its hand labels cover the whole game, marks a gold game's draft as gold so
+  that training refuses it, and the evaluation scores a model on a gold game
+  only if the model's training record shows no game of that video.
 - **Hand labels are read-only.** Drafts go to `output/`, never over the
   ground-truth files. The prediction tool reads a game's start, end and stage
-  from the hand-label file and never its labels.
+  from the hand-label file and never returns its labels.
 - **The API key stays out of the repo and out of the server.** It is read from
   an environment variable by the workflow only; the server process is started
   without it.
@@ -97,7 +103,7 @@ code always runs.
 
 All results are from **game 3** of the labelled video, measured on 2026-11-24.
 The small model was trained on games 1 and 2 only, so game 3 is the one game
-it has never seen. The evaluation refuses to score any other game. Each draft
+it has never seen. The evaluation refuses to score any other game of this video. Each draft
 is compared with the hand labels every 0.1 s of game time (2,091 points).
 
 **These results predate a label change.** On 2026-11-25 the GAME! screen at
@@ -109,6 +115,14 @@ segmentation ceiling 81.3% (81.3% before and after, to one decimal), 88.2% at
 4 frames per second, and `respawning` precision 28.6% (was 20.6%). The LLM numbers have **not** been re-measured, so the tables below
 keep the older, consistent set. The small model was trained before the change,
 so it still learned GAME! as `non_gameplay`.
+
+**They also predate the move to 14 classes** (2026-11-29). Three classes were
+added: `pre_game`, `game_end` and `finishing_blow`. The LLM is now asked a
+different question (which kind of screen, then the player states), and the
+hand labels for this video do not contain the three new classes yet. Nothing
+below was measured with the new question. The model-only numbers were re-run
+after the change and are the same, since the small model and the labels did
+not change.
 
 ### The small model alone
 
@@ -162,6 +176,9 @@ What this shows:
 - **The threshold was chosen on game 3 and is reported on game 3**, because
   it is the only unseen game. The 5.4% error at that threshold is therefore
   optimistic, rests on 11 segments, and needs a second unseen video to confirm.
+  The evaluation can now choose a threshold on one game and report it on
+  another (`--choose-on`, `--check-on`); it has not been run that way yet,
+  because only one game can be scored.
 - **Errors are counted by time**, so they include boundary error: 18.7% of
   game time cannot be right with these segments whatever label they get.
 - **The LLM results are from before two changes**: one sentence added to the
@@ -184,11 +201,12 @@ model's word alone until a threshold is measured for it.
 
 ```
 uv sync
-uv run pytest                                  # 131 tests, no video or key needed
+uv run pytest                                  # 174 tests, no video or key needed
 export GEMINI_API_KEY=...                      # from your keychain, not a file
 uv run python -m labeler.run --game 3          # label a game; asks up to 10 questions
 uv run python -m labeler.run --game 3 --no-llm --max-questions 0   # model only, nothing asked
 uv run python -m labeler.evaluate --game 3 --llm                   # score against the hand labels
+uv run python -m labeler.evaluate --choose-on VIDEO_A:1 --check-on VIDEO_B:1   # threshold from one game, checked on another
 ```
 
 A question looks like this:
@@ -215,7 +233,7 @@ file), and one game needs about 200.
 | Read this | For |
 |---|---|
 | [PLAN.md](PLAN.md) | Build steps, settled decisions, full results |
-| [CLASSES.md](CLASSES.md) | The 11 classes and the ranking |
+| [CLASSES.md](CLASSES.md) | The 14 classes and the ranking |
 | [docs/DRAFT_FORMAT.md](docs/DRAFT_FORMAT.md) | The draft's fields and what the labelling tool can do with it |
 | [docs/CONCEPTS.md](docs/CONCEPTS.md) | LangGraph, MCP and evaluation terms in plain words |
 
@@ -237,13 +255,16 @@ file), and one game needs about 200.
   paused run is held in memory: quitting loses the answers given so far.
 - **The LLM sees one frame per segment**, so it cannot see a scene change
   inside a segment.
-- **A zoomed-in finishing blow has no class yet.** The LLM flags these frames
-  and they go to the person.
+- **The three newest classes are untested here.** `pre_game`, `game_end` and
+  `finishing_blow` are defined partly by what comes before or after a frame,
+  and the LLM sees one frame. How well it tells them apart is not measured.
 
 ## Next
 
-- **Route on the LLM's answer**, as the results suggest, and measure it on a
-  second unseen video.
+- **Measure on two gold videos**: one game of each, hand-labelled before any
+  draft exists. The threshold is chosen on one and checked on the other.
+- **Route on the LLM's answer**, as the results suggest, if the gold numbers
+  agree.
 - **A context agent for disagreements** (designed, not built): an LLM that
   chooses which nearby frames to look at before answering. Code would limit
   it to one tool, 4 frames and 2 seconds either side of the segment, and

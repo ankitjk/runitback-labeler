@@ -27,8 +27,8 @@ def test_over_predicted_classes_always_go_to_the_llm():
 from labeler.routing import after_llm
 
 
-def opinion(model_label, llm_label, zoom=False):
-    return {"model_label": model_label, "llm_label": llm_label, "llm_zoom": zoom}
+def opinion(model_label, llm_label):
+    return {"model_label": model_label, "llm_label": llm_label}
 
 
 def test_agreement_is_accepted():
@@ -47,8 +47,9 @@ def test_an_answer_that_failed_the_checks_goes_to_the_human_not_the_context_agen
     assert after_llm(opinion("respawning", None), 0, 10, True) == "human"
 
 
-def test_a_zoom_goes_to_the_human_even_if_a_label_is_present():
-    assert after_llm(opinion("respawning", "respawning", zoom=True), 0, 10, True) == "human"
+def test_a_finishing_blow_the_model_did_not_see_is_a_disagreement_like_any_other():
+    assert after_llm(opinion("one_airborne", "finishing_blow"), 0, 10, False) == "human"
+    assert after_llm(opinion("finishing_blow", "finishing_blow"), 0, 10, False) == "accept"
 
 
 def test_past_the_question_cap_the_human_route_becomes_defer():

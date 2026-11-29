@@ -1,16 +1,18 @@
 # Scene classes - labelling definitions
 
-The owner's definitions of RunItBack's scene classes. They are the source of
+The owner's definitions of RunItBack's 14 scene classes. They are the source of
 truth here for the LLM prompt, the human review screen, and the evaluation. Do
 not reword their meaning; if something is ambiguous, ask the owner.
 
-Copied from `~/Projects/RunItBack/docs/SCENE_CLASSES.md` (the master) on
-2026-11-24. If they differ, the master wins: re-copy it. Only the last section
-("For this labeller") is specific to this repo.
+Everything from "Terms" to "Whole-screen classes" is copied unchanged from
+`~/Projects/RunItBack/docs/SCENE_CLASSES.md` (the master) as it was on
+RunItBack's `main` on 2026-11-29 (commit `d82870a`). If they differ, the master
+wins: re-copy it. Only the last section ("For this labeller") is specific to
+this repo.
 
-One sentence was added here on 2026-11-25 and is **not yet in the master**: the
-last sentence of `non_gameplay` (entrance animations and the countdown before
-GO!). Add it to the master before re-copying, or it will be lost.
+The LLM prompt is built from three of these sections by name: "Terms",
+"Classes" and "Whole-screen classes". Renaming one breaks the prompt, and a
+test says so.
 
 ## Terms
 
@@ -23,7 +25,9 @@ GO!). Add it to the master before re-copying, or it will be lost.
 
 ## How a frame is classified
 
-1. If the frame is not gameplay, it is `non_gameplay`. Stop.
+1. If the frame is not gameplay, it is `pre_game`, `game_end` or
+   `non_gameplay`. If it is a finishing-blow zoom, it is `finishing_blow`. Stop.
+   (See "Whole-screen classes".)
 2. Decide each player's state: **respawning, offstage, on_ledge,
    knocked_down, airborne, grounded**.
 3. Take the higher-ranked of the two:
@@ -39,8 +43,8 @@ stage and one above it -> `one_offstage`. Both under the stage ->
 
 **non_gameplay** - Loading screens, character select, stage select, results
 screens, and anything else that isn't actual gameplay between the two players.
-**Pauses are non_gameplay.** The entrance animations and the countdown before GO!
-are non_gameplay; gameplay starts when GO! appears.
+**Pauses are non_gameplay.** The entrances and countdown before GO! are
+`pre_game`, and the GAME!/TIME! screen is `game_end` (see below).
 
 **both_grounded** - Both players are grounded, within the stage.
 
@@ -75,30 +79,49 @@ shows a slight yellow flash). The other player is within the stage.
   against the screen
 - a player on the angel (respawn) platform
 - the stock count shown in the centre of the screen as a player respawns
-- **the GAME! screen**
 
 Cue: until the respawn platform appears, one or both players have **no damage
 percentage** shown on their HUD. If either player is respawning, the frame is
 `respawning`.
 
-## Zoomed-in finishing blows - planned 12th class
+The KO flash can happen on any stock; it shows that a player **was** knocked
+out. Compare `finishing_blow`, which shows that a final-stock KO is **likely**.
 
-The zoom does not always end in a kill, so it is **not** `respawning`, and
-"the state before the zoom" can't be learned by a model that sees one frame at
-a time. Planned: a separate class, `finishing_blow`, for the zoomed, slowed-down
-shot. Label what the frame shows; whether it killed is decided later, from the
-frames after it (a respawn follows, or not).
+## Whole-screen classes (added 2026-11-26)
 
-RunItBack's label tool has had this class since 2026-11-27. This pipeline and
-the scene model it uses know only the 11 classes above.
+These describe the whole screen, not the players. They are checked first and
+override every player state.
+
+**pre_game** - From the first frame the stage is shown after the loading
+screen (the characters' entrances) through the countdown, until GO! appears.
+The first frame showing GO! is gameplay: the players can act from that frame.
+
+**game_end** - The **GAME!** screen, or the **TIME!** screen when the clock
+runs out, from the first frame it appears until the white flash that wipes to
+the results screen; `non_gameplay` starts at the flash's first frame. (The
+GAME! screen was `respawning` from 2026-11-25 to 2026-11-26.)
+
+**finishing_blow** - The **red flash** the game shows when it calculates that
+a hit is likely to knock out a player on their **final stock**. From the first
+frame the red flash starts until it is completely gone; the zoom and freeze
+frame fall around the middle of it. It usually, but not always, ends in a KO;
+label what the frame shows, not the outcome. It is not `respawning`: that flash means a KO happened, on any stock.
+
+Order of checks for a frame: `non_gameplay` / `pre_game` / `game_end` ->
+`finishing_blow` -> the player states, ranked as above.
 
 ## For this labeller
 
-- **Never write `finishing_blow` into a draft** - this pipeline writes only
-  the 11 classes above. Route zoomed finishing-blow frames to the human.
-- The model in `models/heldout_g3/` outputs only 8 classes. It cannot predict
-  `both_on_ledge`, `one_knocked_down` or `both_knocked_down`: those can only
-  come from the LLM or the human.
-- Suggested design: the LLM reports each player's state (step 2 above), and
-  code applies steps 3-4. Observations come from the LLM; the decision comes
-  from fixed rules, which can be unit-tested.
+- The LLM answers in the master's order of checks: first which whole-screen
+  class the frame is, if any, then each player's state. Code applies the
+  ranking (`labeler/classes.py`). Observations come from the LLM; the decision
+  comes from fixed rules, which are unit-tested.
+- The LLM sees one frame. `pre_game`, `game_end` and `finishing_blow` are
+  defined partly by what comes before or after (until GO! appears, until the
+  white flash), so a single frame near one of those moments may not be enough
+  to tell. How well the LLM does on these three classes has not been measured.
+- The scene models built so far output 8 of the 14 classes (see
+  `class_mapping.json` beside each model). The other classes can only come
+  from the LLM or a person.
+- `XUkRx6CpL04` had not been relabelled with the three new classes when this
+  was copied, so its hand labels do not contain them yet.

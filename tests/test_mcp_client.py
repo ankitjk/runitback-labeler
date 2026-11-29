@@ -42,7 +42,7 @@ def test_client_and_server_end_to_end(world):
         async with LabelerClient() as client:
             jpeg = await client.get_frame(VIDEO_ID, 2.0, max_width=160)
             refused = await client.save_draft_labels(
-                VIDEO_ID, 1, [{"start_sec": 1.0, "end_sec": 2.0, "class": "finishing_blow", "source": "model"}])
+                VIDEO_ID, 1, [{"start_sec": 1.0, "end_sec": 2.0, "class": "flying_kick", "source": "model"}])
             saved = await client.save_draft_labels(
                 VIDEO_ID, 1, [{"start_sec": 1.0, "end_sec": 4.0, "class": "both_grounded", "source": "model"}])
             with pytest.raises(RuntimeError, match="not a valid id"):
@@ -51,7 +51,7 @@ def test_client_and_server_end_to_end(world):
 
     jpeg, refused, saved = asyncio.run(scenario())
     assert jpeg[:2] == b"\xff\xd8"
-    assert refused["saved"] is False and "finishing_blow" in refused["errors"][0]
+    assert refused["saved"] is False and "flying_kick" in refused["errors"][0]
     assert saved["saved"] is True
     # The server used the temporary folders it was given, not the real ones.
     assert (world / f"{VIDEO_ID}_g1_draft.json").is_file()

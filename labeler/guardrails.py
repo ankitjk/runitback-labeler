@@ -102,7 +102,7 @@ def validate_segments(
                 errors.append(f"{name}: unknown field '{field}'")
 
         if "class" in segment and segment["class"] not in CLASSES:
-            errors.append(f"{name}: class {segment['class']!r} is not one of the 11 classes")
+            errors.append(f"{name}: class {segment['class']!r} is not one of the {len(CLASSES)} classes")
         if "source" in segment and segment["source"] not in SOURCES:
             errors.append(f"{name}: source {segment['source']!r} is not one of {', '.join(SOURCES)}")
         if "needs_review" in segment and not isinstance(segment["needs_review"], bool):
@@ -135,3 +135,18 @@ def validate_segments(
                 f"{old.get('class')}) from the existing draft is changed or missing"
             )
     return errors
+
+
+def unlabelled_seconds(labels: object, game_start: float, game_end: float) -> float:
+    """How much of a game no label covers. Labels that are not usable count as covering nothing."""
+    spans = []
+    for label in labels if isinstance(labels, list) else []:
+        if isinstance(label, dict) and _is_number(label.get("start_sec")) and _is_number(label.get("end_sec")):
+            spans.append((max(label["start_sec"], game_start), min(label["end_sec"], game_end)))
+    covered, reached = 0.0, game_start
+    for start, end in sorted(spans):
+        start = max(start, reached)  # time already counted is not counted twice
+        if end > start:
+            covered += end - start
+            reached = end
+    return max(game_end - game_start - covered, 0.0)

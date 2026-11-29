@@ -26,7 +26,7 @@ label file, because it cannot write files at all: it can only ask
 `save_draft_labels`, which checks everything first.
 
 **Guardrail.** A rule that is enforced by code and cannot be talked round. An
-instruction in an LLM prompt ("only use these 11 classes") is a request, and
+instruction in an LLM prompt ("only use these 14 classes") is a request, and
 the LLM may not follow it. A check in code (`if cls not in CLASSES: refuse`)
 always runs. In this project every rule that matters is a check in code:
 `labeler/guardrails.py` for saving, and `check_answer` in `labeler/llm.py` for
@@ -90,6 +90,7 @@ inputs, apart from the LLM's answer itself, and that answer is cached.
 |---|---|
 | **Ground truth** | The human labels, taken as the right answers |
 | **Held-out / unseen game** | A game the model was never trained on. Here, game 3 |
+| **Gold video** | A video kept for testing only. One game is labelled by hand before any draft of it exists, and no game of it is ever trained on, so a score on it is a true unseen-video score |
 | **Confidence** | The model's own probability for the label it chose (0 to 1). A high value does not make it right, which is why the threshold is measured |
 | **Threshold** | The confidence below which a segment gets a second opinion |
 | **Auto-accepted** | Given its final label without a human: by the model alone, by the model and first LLM agreeing, or by the context agent settling a disagreement |

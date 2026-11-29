@@ -8,7 +8,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # RunItBack is read-only from this repo.
 RUNITBACK_ROOT = Path(os.environ.get("RUNITBACK_ROOT", "~/Projects/RunItBack")).expanduser()
 VIDEO_CACHE_DIR = RUNITBACK_ROOT / ".video_cache"
-GROUND_TRUTH_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "raw_labels"
+GROUND_TRUTH_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "raw_labels"  # training videos' hand labels
+GOLD_LABELS_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "gold_labels"  # gold (test-only) videos' hand labels
 
 # The scene model's folder: scene_classifier.onnx and class_mapping.json. Set
 # LABELER_MODEL_DIR to use another model, for example a run folder written by RunItBack.
@@ -27,6 +28,12 @@ HELDOUT_G3_SHA256 = "e55632bd4f704d578b13e7f171c2a47563cd47adba10f42a1e7e28a7a31
 # RunItBack writes beside a model (run.json). A model in neither has no unseen games.
 UNSEEN_GAMES_BY_MODEL = {HELDOUT_G3_SHA256: frozenset({("XUkRx6CpL04", 3)})}
 
+# The games a model trained on (training and validation). A model may be scored
+# on a gold video only if none of that video's games is here. Checked the same
+# way: this table first, then split.train_games in run.json. A model in neither
+# has no record of its training, so it is scored on no gold game.
+TRAINED_GAMES_BY_MODEL = {HELDOUT_G3_SHA256: frozenset({("XUkRx6CpL04", 1), ("XUkRx6CpL04", 2)})}
+
 SAMPLE_FPS = 2
 
 # Chosen from the game-3 sweep at 2 fps (output/eval/, measured 2026-11-24): the lowest
@@ -34,6 +41,11 @@ SAMPLE_FPS = 2
 # is trusted for 11 of 218 segments (15.0% of game time, 5.4% of it wrong); at
 # 0.35 the error is 12.7%. Chosen and measured on the same game, so optimistic.
 CONFIDENCE_THRESHOLD = 0.40
+
+# The rule for choosing a threshold: the lowest one in the sweep whose accepted
+# time is under this share wrong. `evaluate --choose-on A --check-on B` applies
+# it to game A and reports what it gives on game B.
+MAX_AUTO_ACCEPT_ERROR = 0.10
 
 # A threshold holds only for the model it was measured on. A model that is not
 # listed here has no threshold, so nothing is accepted on its word alone.
@@ -53,6 +65,12 @@ LLM_API_KEY_ENV = "GEMINI_API_KEY"
 LLM_CONCURRENCY = 4  # calls in flight at once
 
 MAX_QUESTIONS = 10
+
+# A gold game counts as hand-labelled only when its labels cover the game from
+# start to end, with at most this much time left unlabelled. The three
+# hand-labelled games of XUkRx6CpL04 leave 0.1, 1.0 and 0.1 s (small gaps
+# between segments), so 2 s allows that and refuses a game saved part-way.
+GOLD_MAX_UNLABELLED_SEC = 2.0
 
 # The ground truth's own first game-3 label starts 0.017 s before the game does.
 BOUNDS_TOLERANCE_SEC = 0.05
