@@ -182,13 +182,13 @@ def segmentation_ceiling(points: list[dict]) -> float:
     return best / len(points) if points else 0.0
 
 
-def sweep(points: list[dict], segments: list[dict], thresholds: list[float]) -> list[dict]:
+def sweep(points: list[dict], segments: list[dict], thresholds: list[float], never_alone=frozenset()) -> list[dict]:
     """For each threshold: how much is accepted on the model's word, and how much of that is wrong."""
     rows = []
     for threshold in thresholds:
         accepted = {
             i for i, s in enumerate(segments)
-            if routing.after_predict(s, threshold, config.NEVER_AUTO_ACCEPT) == "accept"
+            if routing.after_predict(s, threshold, never_alone) == "accept"
         }
         accepted_points = [p for p in points if p["segment"] in accepted]
         wrong = sum(p["truth"] != p["model"] for p in accepted_points)
@@ -218,12 +218,7 @@ def _time_and_error(points: list[dict]) -> dict:
     }
 
 
-def _llm_verdict(segment: dict) -> str:
-    """ "agree", "disagree" or "unusable", decided by the same routing function the graph uses."""
-    if routing.after_llm(segment, 0, 1, False) == "accept":
-        return "agree"
-    # With the context agent switched on, only a real disagreement is sent to it.
-    return "disagree" if routing.after_llm(segment, 0, 1, True) == "context" else "unusable"
+_llm_verdict = routing.llm_verdict  # the same function the graph's routing uses
 
 
 def agreement(points: list[dict], segments: list[dict]) -> list[dict]:
@@ -275,15 +270,16 @@ def disagreement(points: list[dict], segments: list[dict]) -> dict:
     }
 
 
-def sweep_with_llm(points: list[dict], segments: list[dict], thresholds: list[float]) -> list[dict]:
-    """Like sweep(), with the LLM step added: a segment is also accepted when the LLM agrees with the model."""
+def sweep_with_llm(points: list[dict], segments: list[dict], thresholds: list[float], rule: config.AcceptRule) -> list[dict]:
+    """Like sweep(), with the LLM step added: a segment is also accepted when the LLM agrees
+    with the model on one of the rule's agree_classes."""
     rows = []
     for threshold in thresholds:
         model_alone, agreed = set(), set()
         for i, s in enumerate(segments):
-            if routing.after_predict(s, threshold, config.NEVER_AUTO_ACCEPT) == "accept":
+            if routing.after_predict(s, threshold, rule.never_alone) == "accept":
                 model_alone.add(i)
-            elif routing.after_llm(s, 0, config.MAX_QUESTIONS, config.USE_CONTEXT_AGENT) == "accept":
+            elif routing.after_llm(s, 0, config.MAX_QUESTIONS, config.USE_CONTEXT_AGENT, rule.agree_classes) == "accept":
                 agreed.add(i)
         accepted_points = [p for p in points if p["segment"] in model_alone | agreed]
         result = _time_and_error(accepted_points)
@@ -300,7 +296,7 @@ def sweep_with_llm(points: list[dict], segments: list[dict], thresholds: list[fl
     return rows
 
 
-def llm_report(points: list[dict], segments: list[dict], model_id: str, prompt_id: str) -> dict:
+def llm_report(points: list[dict], segments: list[dict], model_id: str, prompt_id: str, rule: config.AcceptRule) -> dict:
     return {
         "model_id": model_id,
         "prompt_id": prompt_id,
@@ -310,7 +306,9 @@ def llm_report(points: list[dict], segments: list[dict], model_id: str, prompt_i
         "failed_check_segments": sum(s.get("llm_error") is not None for s in segments),
         "agreement": agreement(points, segments),
         "disagreement": disagreement(points, segments),
-        "sweep": sweep_with_llm(points, segments, SWEEP_THRESHOLDS),
+        "sweep": sweep_with_llm(points, segments, SWEEP_THRESHOLDS, rule),
+        # What the pipeline accepts today for this model: the recorded rule, threshold included.
+        "recorded_rule": sweep_with_llm(points, segments, [rule.threshold], rule)[0],
     }
 
 
@@ -420,7 +418,7 @@ def pair_markdown(pair: dict) -> str:
         if "with_llm" in a and "with_llm" in b:
             lines += [
                 "",
-                "With the LLM step added (accepted = the model alone, or the LLM asked and agreeing):",
+                "With the LLM step added (accepted = the model alone, or the LLM asked and agreeing on a class recorded for this model):",
                 "",
                 "| Game | Model alone | LLM agrees | Left for the human | Share of game time | Accepted (s) | Wrong (s) | Error |",
                 "|---|---|---|---|---|---|---|---|",
@@ -470,11 +468,10 @@ def pair_markdown(pair: dict) -> str:
                     f"| {label}: {name(game)} | {_pct(row['coverage'])} | {row['sec']} "
                     f"| {row['wrong_sec']} | {_pct(row['error'])} |"
                 )
-        lines += ["", "The pipeline does not use this list yet: today it accepts agreement on every class."]
     lines += [
         "",
-        "This report changes nothing. The pipeline uses a threshold for this model only once a person "
-        "adds it to `THRESHOLD_BY_MODEL` in `labeler/config.py`, under the model's hash.",
+        "This report changes nothing. The pipeline accepts on a threshold, or on agreement for a class, "
+        "only once a person records it in `ACCEPT_RULE_BY_MODEL` in `labeler/config.py`, under the model's hash.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -508,18 +505,19 @@ def to_markdown(report: dict) -> str:
     ]
     for row in report["per_class"]:
         lines.append(f"| {row['class']} | {row['true_sec']} | {row['predicted_sec']} | {_pct(row['recall'])} | {_pct(row['precision'])} |")
-    never = ", ".join(sorted(config.NEVER_AUTO_ACCEPT))
+    rule = report.get("accept_rule") or {"threshold": None, "never_alone": [], "agree_classes": []}
+    never = ", ".join(rule["never_alone"])
     lines += [
         "",
         "## Threshold sweep",
         "",
-        f"A segment is accepted on the model's word if its lowest frame confidence is at or above "
-        f"the threshold and its label is not one of: {never}. Those two classes always go for a "
-        f"second opinion, so even with no threshold not everything is accepted. "
+        "What each threshold would give: a segment counts as accepted on the model's word if its "
+        "lowest frame confidence is at or above the threshold"
+        + (f" and its label is not one of: {never} (recorded for this model as never accepted alone). " if never else ". ")
         + (
-            "A threshold has been chosen for this model. If it was chosen on this game, the error at that threshold is optimistic."
-            if report.get("scene_model_sha256") in config.THRESHOLD_BY_MODEL
-            else "No threshold has been chosen for this model, so the pipeline accepts nothing on its word alone."
+            f"The threshold recorded for this model is {rule['threshold']:.2f}. If it was chosen on this game, the error at that threshold is optimistic."
+            if rule["threshold"] is not None
+            else "No threshold is recorded for this model, so the pipeline accepts nothing on its word alone."
         ),
         "",
         "| Threshold | Accepted segments | Sent for a second opinion | Coverage (share of time accepted) | Accepted (s) | Wrong (s) | Auto-accept error |",
@@ -532,11 +530,22 @@ def to_markdown(report: dict) -> str:
             f"| {row['accepted_sec']} | {row['wrong_sec']} | {_pct(row['auto_accept_error'])} |"
         )
     if "llm" in report:
-        lines += _llm_markdown(report["llm"], report["model_accuracy"], report["segmentation_ceiling"])
+        lines += _llm_markdown(report["llm"], report["model_accuracy"], report["segmentation_ceiling"], rule["agree_classes"])
     return "\n".join(lines) + "\n"
 
 
-def _llm_markdown(llm: dict, model_accuracy: float, ceiling: float) -> list[str]:
+def _recorded_rule_lines(row: dict, agree_classes: list[str]) -> list[str]:
+    threshold = "no threshold" if row["threshold"] is None else f"threshold {row['threshold']:.2f}"
+    return [
+        f"The rule recorded for this model ({threshold}; agreement accepted on: "
+        f"{', '.join(agree_classes) or 'no class'}) accepts {row['accepted_model_alone']} segments on the model "
+        f"alone and {row['accepted_llm_agrees']} on agreement, and leaves {row['left_for_human']} for the human: "
+        f"{_pct(row['coverage'])} of game time ({row['accepted_sec']} s), {row['wrong_sec']} s of it wrong "
+        f"({_pct(row['auto_accept_error'])}). If the rule was chosen on this game, that error is optimistic.",
+    ]
+
+
+def _llm_markdown(llm: dict, model_accuracy: float, ceiling: float, agree_classes: list[str]) -> list[str]:
     d = llm["disagreement"]
     lines = [
         "",
@@ -578,9 +587,14 @@ def _llm_markdown(llm: dict, model_accuracy: float, ceiling: float) -> list[str]
         f"They gave different classes for {d['sec']} s. The model matched the human for "
         f"{d['model_right_sec']} s, the LLM for {d['llm_right_sec']} s, and neither for {d['neither_sec']} s.",
         "",
+        "### What the recorded rule accepts",
+        "",
+        *_recorded_rule_lines(llm["recorded_rule"], agree_classes),
+        "",
         "### Threshold sweep with the LLM",
         "",
-        "Accepted = the model alone (as above), or the LLM asked and agreeing with the model. "
+        "Accepted = the model alone (as above), or the LLM asked and agreeing with the model on a class "
+        f"recorded for this model as safe on agreement ({', '.join(agree_classes) or 'none recorded'}). "
         "Everything else is left for the human.",
         "",
         "| Threshold | Accepted, model alone | Accepted, LLM agrees | Left for the human | Coverage | Accepted (s) | Wrong (s) | Auto-accept error |",
@@ -625,7 +639,8 @@ async def evaluate(video_id: str, game_number: int, sample_fps: int | None = Non
         if llm is not None:
             segments = await ask_llm_about_all(client, llm, video_id, segments)
     points = build_points(truth, segments, prediction["start_sec"], prediction["end_sec"])
-    with_llm = {"llm": llm_report(points, segments, llm.model, llm.prompt_id)} if llm is not None else {}
+    rule = config.accept_rule(prediction.get("scene_model_sha256"))
+    with_llm = {"llm": llm_report(points, segments, llm.model, llm.prompt_id, rule)} if llm is not None else {}
     return {
         **with_llm,
         "video_id": video_id,
@@ -640,7 +655,12 @@ async def evaluate(video_id: str, game_number: int, sample_fps: int | None = Non
         "sampled": sampled_frame_accuracy(truth, prediction, segments),
         "segmentation_ceiling": segmentation_ceiling(points),
         "per_class": per_class(points),
-        "sweep": sweep(points, segments, SWEEP_THRESHOLDS),
+        "sweep": sweep(points, segments, SWEEP_THRESHOLDS, rule.never_alone),
+        "accept_rule": {
+            "threshold": rule.threshold,
+            "never_alone": sorted(rule.never_alone),
+            "agree_classes": sorted(rule.agree_classes),
+        },
     }
 
 

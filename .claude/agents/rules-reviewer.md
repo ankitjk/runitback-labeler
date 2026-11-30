@@ -35,8 +35,9 @@ were skipped.
 6. **Preprocessing matches RunItBack**: resize to 224x224 with
    `INTER_LINEAR`, BGR to RGB, divide by 255, ImageNet mean and std, NCHW
    float32.
-7. **Routing matches the decisions.** `respawning` and `one_on_ledge` are
-   never accepted on the model alone. An invalid LLM answer goes
+7. **Routing matches the decisions.** What is accepted without a person comes
+   only from the scene model's entry in `ACCEPT_RULE_BY_MODEL` (PLAN.md
+   decision 21); a model with no entry has nothing accepted. An invalid LLM answer goes
    to the human. The context agent's limits (frame
    count, time window, `get_frame` only) are checked in the code that runs its
    tool calls, with unit tests, and its answer is accepted only when it

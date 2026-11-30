@@ -8,12 +8,11 @@
                              +-> save_draft -> END
 
 A segment the model can be trusted with is accepted. Any other goes to the
-first-opinion LLM. If it agrees with the model the segment is accepted. If
-not, the run pauses and a person is asked. Once the question cap is reached,
+first-opinion LLM. If it agrees with the model on a class recorded as safe for
+that model, the segment is accepted. If not, the run pauses and a person is asked. Once the question cap is reached,
 such segments are deferred: written to the draft marked `needs_review`.
 """
 
-import math
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -34,7 +33,10 @@ class State(TypedDict, total=False):
     segments: list[dict]
     cursor: int  # index of the segment being handled
     questions_asked: int
-    threshold: float  # the confidence threshold used for this run's scene model
+    # What may be accepted without a person, for this run's scene model (config.AcceptRule).
+    threshold: float | None
+    never_alone: list[str]
+    agree_classes: list[str]
     save_result: dict
 
 
@@ -66,12 +68,12 @@ def _with_current_updated(state: State, **changes) -> dict:
     return {"segments": segments}
 
 
-def build_graph(client, llm=None, threshold: float | None = None, checkpointer=None, max_questions: int | None = None):
+def build_graph(client, llm=None, rule: config.AcceptRule | None = None, checkpointer=None, max_questions: int | None = None):
     """Build the workflow.
 
     `client` is anything with the MCP tool methods. `llm` is anything with
     `label_frame(video_id, t_sec, get_jpeg)`; without one, unsure segments are deferred.
-    `threshold` overrides the one measured for the scene model; leave it out in real runs.
+    `rule` overrides the accept rule recorded for the scene model; leave it out in real runs.
     Asking a person needs a `checkpointer`: it holds the state while the run is paused.
     """
     max_questions = config.MAX_QUESTIONS if max_questions is None else max_questions
@@ -90,12 +92,15 @@ def build_graph(client, llm=None, threshold: float | None = None, checkpointer=N
             }
             for s in result["segments"]
         ]
-        # A threshold holds only for the model it was measured on. The server says which
-        # model it used; one with no measured threshold is never trusted on its word alone.
-        used = threshold
-        if used is None:
-            used = config.THRESHOLD_BY_MODEL.get(result.get("scene_model_sha256"), math.inf)
-        return {"segments": segments, "cursor": -1, "questions_asked": 0, "threshold": used}
+        # An accept rule holds only for the model it was measured on. The server says which
+        # model it used; one with no recorded rule has nothing accepted without a person.
+        used = rule or config.accept_rule(result.get("scene_model_sha256"))
+        return {
+            "segments": segments, "cursor": -1, "questions_asked": 0,
+            "threshold": used.threshold,
+            "never_alone": sorted(used.never_alone),
+            "agree_classes": sorted(used.agree_classes),
+        }
 
     def next_segment(state: State) -> dict:
         return {"cursor": state["cursor"] + 1}
@@ -104,7 +109,7 @@ def build_graph(client, llm=None, threshold: float | None = None, checkpointer=N
         if state["cursor"] >= len(state["segments"]):
             return "save_draft"
         segment = state["segments"][state["cursor"]]
-        decision = routing.after_predict(segment, state["threshold"], config.NEVER_AUTO_ACCEPT)
+        decision = routing.after_predict(segment, state["threshold"], frozenset(state["never_alone"]))
         if decision == "accept":
             return "accept"
         return "llm_opinion" if llm is not None else "defer"
@@ -120,7 +125,10 @@ def build_graph(client, llm=None, threshold: float | None = None, checkpointer=N
 
     def route_llm(state: State) -> str:
         segment = state["segments"][state["cursor"]]
-        decision = routing.after_llm(segment, state["questions_asked"], max_questions, config.USE_CONTEXT_AGENT)
+        decision = routing.after_llm(
+            segment, state["questions_asked"], max_questions, config.USE_CONTEXT_AGENT,
+            frozenset(state["agree_classes"]),
+        )
         # The context agent is not built yet, so its segments are deferred.
         return "defer" if decision == "context" else decision
 
@@ -149,7 +157,7 @@ def build_graph(client, llm=None, threshold: float | None = None, checkpointer=N
         return {**_with_current_updated(state, final_label=choice, source="human"), **asked}
 
     def accept(state: State) -> dict:
-        # Reached when the model is trusted alone, or when the LLM agrees with it.
+        # Reached when the model is trusted alone, or when the LLM agrees with it on a recorded class.
         segment = state["segments"][state["cursor"]]
         return _with_current_updated(state, final_label=segment["model_label"], source="model")
 

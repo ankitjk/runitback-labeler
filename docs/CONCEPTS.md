@@ -93,7 +93,7 @@ inputs, apart from the LLM's answer itself, and that answer is cached.
 | **Gold video** | A video kept for testing only. One game is labelled by hand before any draft of it exists, and no game of it is ever trained on, so a score on it is a true unseen-video score |
 | **Confidence** | The model's own probability for the label it chose (0 to 1). A high value does not make it right, which is why the threshold is measured |
 | **Threshold** | The confidence below which a segment gets a second opinion |
-| **Auto-accepted** | Given its final label without a human: by the model alone, by the model and first LLM agreeing, or by the context agent settling a disagreement |
+| **Auto-accepted** | Given its final label without a human: by the model alone, by the model and first LLM agreeing on a class recorded as safe for that model, or by the context agent settling a disagreement |
 | **Coverage** | The share of game time that was auto-accepted |
 | **Auto-accept error** | The share of auto-accepted time whose label differs from the human's. The most important number: these are mistakes nobody was asked about |
 | **Human load** | How many segments a person had to decide |

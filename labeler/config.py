@@ -1,6 +1,7 @@
 """Settings for the whole pipeline. Change behaviour here, not in the code."""
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +22,8 @@ DEFAULT_VIDEO_ID = "XUkRx6CpL04"
 
 # Models are known by the SHA-256 of scene_classifier.onnx, never by folder name.
 HELDOUT_G3_SHA256 = "e55632bd4f704d578b13e7f171c2a47563cd47adba10f42a1e7e28a7a31d9e96"
+# RunItBack's run 2026-11-29_14class-g3-midval-sqrt. Its training games come from its run.json.
+G3_MIDVAL_SHA256 = "378f83997b68b370f3122e46288396be443dd49337f0e91968913d5285fcbc9f"
 
 # The games a model never trained on. The evaluation refuses any other game,
 # because scores on training games are not real scores. This table is checked
@@ -36,14 +39,6 @@ TRAINED_GAMES_BY_MODEL = {HELDOUT_G3_SHA256: frozenset({("XUkRx6CpL04", 1), ("XU
 
 SAMPLE_FPS = 2
 
-# Chosen from the game-3 sweep at 2 fps (output/eval/, measured 2026-11-24): the lowest
-# threshold whose auto-accepted time is under 10% wrong. At 0.40 the model alone
-# is trusted for 11 of 218 segments (15.0% of game time, 5.4% of it wrong); at
-# 0.35 the error is 12.7%. Chosen and measured on the same game, so optimistic.
-# Against game 3 as relabelled on 2026-11-29 the error at 0.40 is 11.8%, over the
-# rule's 10%. Whether this model keeps the threshold is not decided (PLAN.md).
-CONFIDENCE_THRESHOLD = 0.40
-
 # The rule for choosing a threshold: the lowest one in the sweep whose accepted
 # time is under this share wrong. `evaluate --choose-on A --check-on B` applies
 # it to game A and reports what it gives on game B.
@@ -51,13 +46,42 @@ MAX_AUTO_ACCEPT_ERROR = 0.10
 # A class needs this much agreed time on a game before its agreement error counts as measured.
 MIN_AGREED_SEC = 2.0
 
-# A threshold holds only for the model it was measured on. A model that is not
-# listed here has no threshold, so nothing is accepted on its word alone.
-# (The 2026-11-26 RunItBack baseline at 0.40: 8 segments accepted, 44.4% of that time wrong.)
-THRESHOLD_BY_MODEL = {HELDOUT_G3_SHA256: CONFIDENCE_THRESHOLD}
 
-# The model predicts these about 5x too often, so its word alone is never enough.
-NEVER_AUTO_ACCEPT = frozenset({"respawning", "one_on_ledge"})
+
+@dataclass(frozen=True)
+class AcceptRule:
+    """What may be accepted without a person, for one scene model. The default accepts nothing."""
+
+    # Accept a segment on the model's word alone at or above this confidence. None: never.
+    threshold: float | None = None
+    # Classes never accepted on the model's word alone, whatever its confidence.
+    never_alone: frozenset[str] = frozenset()
+    # Classes accepted when the model and the LLM give the same class. Agreement
+    # on any other class goes to the person.
+    agree_classes: frozenset[str] = frozenset()
+
+
+# A rule holds only for the model it was measured on, so rules are recorded by
+# the model file's hash. A model that is not listed accepts nothing. The numbers
+# come from `evaluate --choose-on A --check-on B --llm`; a person writes them here.
+#
+# 2026-11-29_14class-g3-midval-sqrt, measured 2026-11-30 on game 1 of two gold videos:
+# - No threshold has under 10% of accepted time wrong on either game.
+# - Agreement on non_gameplay and respawning, chosen on g5T1i-l9rrY and checked on
+#   QgVHJs1CWU0: 9.2% of game time accepted, 1.9% of it wrong. pre_game and
+#   one_on_ledge qualified only the other way round, from 3.5 s and 3.0 s, and are left out.
+#
+# heldout_g3 is not listed. Its threshold of 0.40 (chosen and measured on game 3,
+# 5.4% wrong) was removed on 2026-11-30: against game 3 as relabelled on
+# 2026-11-29 it is 11.8% wrong, over the 10% rule. Both figures were measured with
+# respawning and one_on_ledge never accepted alone, the fixed rule of the time.
+ACCEPT_RULE_BY_MODEL = {
+    G3_MIDVAL_SHA256: AcceptRule(agree_classes=frozenset({"non_gameplay", "respawning"})),
+}
+
+
+def accept_rule(scene_model_sha256: str | None) -> AcceptRule:
+    return ACCEPT_RULE_BY_MODEL.get(scene_model_sha256, AcceptRule())
 
 # The first-opinion LLM. The key is read from this environment variable and nowhere else.
 # Measured on game 3 (2026-11-24): gemini-4-hydrogen's labels match the human for

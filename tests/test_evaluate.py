@@ -1,6 +1,8 @@
 import pytest
 
+from labeler import config
 from labeler import evaluate as ev
+from labeler.classes import CLASSES
 
 NEVER_FREE = dict(model_label="both_grounded")
 
@@ -52,8 +54,8 @@ def test_sweep_counts_coverage_and_error():
     t = truth((0.0, 3.0, "both_grounded"))
     m = model((0.0, 1.0, "both_grounded", 0.9), (1.0, 2.0, "one_airborne", 0.5), (2.0, 3.0, "respawning", 0.95))
     points = ev.build_points(t, m, 0.0, 3.0)
-    low, high = ev.sweep(points, m, [0.4, 0.8])
-    # respawning is never accepted on the model's word, however confident
+    low, high = ev.sweep(points, m, [0.4, 0.8], frozenset({"respawning"}))
+    # a class on the never-alone list is not accepted on the model's word, however confident
     assert low["accepted_segments"] == 2 and low["second_opinion_segments"] == 1
     assert low["coverage"] == pytest.approx(2 / 3) and low["auto_accept_error"] == pytest.approx(0.5)
     assert high["accepted_segments"] == 1 and high["auto_accept_error"] == 0.0
@@ -71,6 +73,10 @@ def test_training_games_are_refused():
         ev.load_truth("XUkRx6CpL04", 1)
     with pytest.raises(ValueError, match="not an unseen game"):
         ev.load_truth("XUkRx6CpL04", 2)
+
+
+# What the old fixed settings amounted to: two classes never accepted alone, agreement accepted on every class.
+OLD_RULE = config.AcceptRule(None, frozenset({"respawning", "one_on_ledge"}), frozenset(CLASSES))
 
 
 def with_llm(segments, *labels):
@@ -134,7 +140,7 @@ def test_the_agree_classes_come_from_the_first_game_only():
     assert pair["agree_classes"] == ["non_gameplay"]
     assert pair["games"]["checked_on"]["agree_classes"]["error"] == pytest.approx(0.3)
     text = ev.pair_markdown(pair)
-    assert "Chosen classes: non_gameplay" in text and "does not use this list yet" in text
+    assert "Chosen classes: non_gameplay" in text and "ACCEPT_RULE_BY_MODEL" in text
 
 
 def test_accuracy_away_from_edges_leaves_out_points_beside_a_human_boundary():
@@ -149,7 +155,7 @@ def test_accuracy_away_from_edges_leaves_out_points_beside_a_human_boundary():
 
 def test_llm_per_class_scores_the_llms_label():
     points, m = llm_case()
-    rows = {r["class"]: r for r in ev.llm_report(points, m, "x", "v")["per_class"]}
+    rows = {r["class"]: r for r in ev.llm_report(points, m, "x", "v", OLD_RULE)["per_class"]}
     assert rows["both_grounded"]["recall"] == 1.0 and rows["both_grounded"]["precision"] == 1.0
     assert rows["one_airborne"]["recall"] == 0.0 and rows["respawning"]["precision"] == 0.0
 
@@ -161,19 +167,36 @@ def test_disagreement_counts_who_matched_the_human():
 
 def test_sweep_with_llm_accepts_agreements_and_leaves_the_rest_for_the_human():
     points, m = llm_case()
-    (row,) = ev.sweep_with_llm(points, m, [0.4])
+    (row,) = ev.sweep_with_llm(points, m, [0.4], OLD_RULE)
     assert row["accepted_model_alone"] == 0 and row["accepted_llm_agrees"] == 2 and row["left_for_human"] == 2
     assert row["coverage"] == pytest.approx(0.5) and row["auto_accept_error"] == pytest.approx(0.5)
     # With no threshold the confident-enough grounded segments are accepted on the model alone.
-    (row,) = ev.sweep_with_llm(points, m, [0.0])
+    (row,) = ev.sweep_with_llm(points, m, [0.0], OLD_RULE)
     assert row["accepted_model_alone"] == 2 and row["accepted_llm_agrees"] == 1 and row["left_for_human"] == 1
+    # Agreement counts only on the rule's classes: both_grounded yes, respawning no.
+    only_grounded = config.AcceptRule(agree_classes=frozenset({"both_grounded"}))
+    (row,) = ev.sweep_with_llm(points, m, [0.4], only_grounded)
+    assert row["accepted_llm_agrees"] == 1 and row["left_for_human"] == 3 and row["auto_accept_error"] == 0.0
+
+
+def test_the_recorded_rule_row_is_what_the_routing_accepts_and_matches_the_agreement_rows():
+    points, m = llm_case()
+    rule = config.AcceptRule(agree_classes=frozenset({"both_grounded"}))
+    report = ev.llm_report(points, m, "x", "v", rule)
+    row = report["recorded_rule"]
+    assert row["threshold"] is None and row["accepted_model_alone"] == 0 and row["accepted_llm_agrees"] == 1
+    # The pair report's figure for the same classes is added up from the agreement rows. It must be the same.
+    added_up = ev.agreed_time_for(report["agreement"], ["both_grounded"], 4.0)
+    assert (row["accepted_sec"], row["wrong_sec"]) == (added_up["sec"], added_up["wrong_sec"])
+    assert row["coverage"] == pytest.approx(added_up["coverage"])
+    assert "no threshold; agreement accepted on: both_grounded" in "\n".join(ev._llm_markdown(report, 0.5, 0.8, ["both_grounded"]))
 
 
 def test_the_llm_report_names_the_model_and_the_prompt():
     points, m = llm_case()
-    report = ev.llm_report(points, m, "some-model", "v1_abcd1234")
+    report = ev.llm_report(points, m, "some-model", "v1_abcd1234", OLD_RULE)
     assert report["model_id"] == "some-model" and report["prompt_id"] == "v1_abcd1234"
-    assert "some-model, prompt v1_abcd1234" in "\n".join(ev._llm_markdown(report, 0.5, 0.8))
+    assert "some-model, prompt v1_abcd1234" in "\n".join(ev._llm_markdown(report, 0.5, 0.8, []))
 
 
 def test_an_unusable_answer_is_neither_an_agreement_nor_a_disagreement():

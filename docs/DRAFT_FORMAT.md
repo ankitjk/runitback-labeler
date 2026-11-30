@@ -59,7 +59,7 @@ segment:
 
 | Field | Meaning |
 |---|---|
-| `source` | Who decided `class`: `model` (alone, or agreeing with the first LLM), `llm` (the context agent settled a disagreement, or a deferred segment given the LLM's label) or `human`. Always present |
+| `source` | Who decided `class`: `model` (alone, agreeing with the first LLM on a class recorded as safe for that model, or a deferred segment left with the model's label), `llm` (the context agent settled a disagreement, or a deferred segment given the LLM's label) or `human`. Always present |
 | `needs_review` | `true` if the segment was bound for the human but the question cap was reached, or the person skipped the question. Absent otherwise |
 | `model_label` | The small model's label |
 | `mean_confidence`, `min_confidence` | The model's average and lowest confidence over the segment's frames |

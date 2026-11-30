@@ -134,8 +134,11 @@ its model-only accuracy is a different number. Say which is which.
 
 It badly over-predicts the rare classes `respawning` and `one_on_ledge` (5x
 their true count), an effect of inverse-frequency class weights. So a
-`respawning` or `one_on_ledge` prediction should never be auto-accepted, and
-confidence thresholds must be **measured** on game 3, not guessed. The model
+`respawning` or `one_on_ledge` prediction from this model should never be auto-accepted, and
+confidence thresholds must be **measured** on game 3, not guessed. (Since
+2026-11-30 what a model may accept is recorded per model in
+`ACCEPT_RULE_BY_MODEL`; this model has no record, so nothing of its is
+accepted without a person. PLAN.md decision 21.) The model
 being weak is the point of the project: most segments will need a second
 opinion or a human, and the evaluation shows how many.
 

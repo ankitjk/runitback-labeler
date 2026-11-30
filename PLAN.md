@@ -30,7 +30,7 @@ MCP server (only door to data)        LangGraph workflow (typed state)
      guardrails, in code                 |  (conditional edge: route)                |
                                          +- confident --> accept --------------------+
                                          +- unsure -----> llm_opinion                |
-                                         |                  +- agrees ----> accept --+
+                                         |                  +- agrees on a safe class -> accept
                                          |                  +- disagrees -> context_agent
                                          |                  |                 +- sides with one -> accept
                                          |                  |                 +- can't tell, or
@@ -52,7 +52,7 @@ action (which frame to look at) in a loop. Everything around it is fixed.
 
 | Actor | Job | Never does |
 |---|---|---|
-| Small model (ONNX) | First label for every frame, with a confidence | Decide alone on `respawning` or `one_on_ledge` |
+| Small model (ONNX) | First label for every frame, with a confidence | Decide alone, unless a threshold is recorded for that model (decision 21) |
 | First-opinion LLM | Says what each player is doing in one frame, with a reason | Pick the final class (code does, from the ranking), choose where a segment goes, touch files |
 | Context agent (LLM with a tool) | Settles a disagreement by choosing nearby frames to look at, then says what each player is doing | Call any tool but `get_frame`, look outside its time window, exceed its frame limit, pick the final class |
 | Human | Settles disagreements; finishes the draft in the GUI | - |
@@ -73,9 +73,11 @@ action (which frame to look at) in a loop. Everything around it is fixed.
    explain. (This replaces the earlier plan to use the adapter.)
 4. **Routing rules are pure functions** in `routing.py`, used by both the graph
    and the evaluation, so what is measured is exactly what runs.
-5. **A segment goes to the first-opinion LLM if** its `min_confidence` is below the threshold,
-   **or** the model's label is `respawning` or `one_on_ledge` (never accepted on
-   the model's word alone: it predicts them 5x too often).
+5. **A segment goes to the first-opinion LLM if** the model has no recorded
+   threshold, its `min_confidence` is below the threshold, **or** the model's
+   label is on that model's never-alone list (decision 21). Until 2026-11-30
+   the list was fixed at `respawning` and `one_on_ledge`, which `heldout_g3`
+   predicts 5x too often.
 6. **The LLM reports what the frame shows, and code picks the class.** The LLM
    returns JSON: `screen` (one of non_gameplay, pre_game, game_end,
    finishing_blow, or gameplay), `state_a`, `state_b` (each one of respawning,
@@ -85,10 +87,11 @@ action (which frame to look at) in a loop. Everything around it is fixed.
    out from the two states. Anything that fails validation counts as a
    disagreement. (Until 2026-11-29 the answer had `gameplay` and
    `finishing_blow_zoom` flags, and a zoom had no class.)
-7. **Model and LLM agree -> accepted**, `source: model`, with the LLM's label
-   and reason recorded next to it. This includes `respawning` and
-   `one_on_ledge`: the evaluation reports their error rate separately so the
-   rule can be tightened if agreement turns out not to be enough.
+7. **Model and LLM agree on a class recorded as safe for that model ->
+   accepted**, `source: model`, with the LLM's label and reason recorded next
+   to it. Agreement on any other class goes to the person. (Until 2026-11-30
+   agreement was accepted on every class; on the gold games a quarter of
+   agreed time was wrong. See decision 21.)
 8. **Model and LLM disagree -> the context agent** (when
    `USE_CONTEXT_AGENT` is on). It gets the dispute and one tool, `get_frame`,
    and chooses which nearby frames to look at before answering. Its limits are
@@ -100,7 +103,8 @@ action (which frame to look at) in a loop. Everything around it is fixed.
      `source: llm`.
    - It says it cannot tell, gives a third class, or gives an invalid answer
      -> the human.
-9. **A segment goes to the human if** the first LLM's answer is invalid, or
+9. **A segment goes to the human if** the first LLM's answer is invalid, the
+   two agree on a class not recorded as safe for the model, or
    the context agent did not settle it. With `USE_CONTEXT_AGENT` off, every
    disagreement goes straight to the human. The switch exists so the agent can
    be turned off if its measured error rate is too high.
@@ -177,19 +181,28 @@ action (which frame to look at) in a loop. Everything around it is fixed.
     lowest threshold in the sweep whose accepted time is under
     `MAX_AUTO_ACCEPT_ERROR` (10%) wrong on game A, counting only segments
     accepted on the model's word alone. The number to quote is game B's. The
-    command writes a report and changes nothing: a person adds the threshold
-    to `THRESHOLD_BY_MODEL`.
+    command writes a report and changes nothing: a person records the result
+    in `ACCEPT_RULE_BY_MODEL`.
     With `--llm` the same command also chooses the classes on which "model and
     LLM agree" is safe: a class qualifies if the two agreed on it for at least
     `MIN_AGREED_SEC` (2 s) on game A and under 10% of that time was wrong.
-    Game B's row is the one to quote. The routing does not use the list yet.
+    Game B's row is the one to quote.
+21. **What is accepted without a person is recorded per scene model**
+    (`ACCEPT_RULE_BY_MODEL` in `config.py`, by the model file's hash): a
+    threshold for the model's word alone, classes never accepted alone, and
+    the classes accepted on agreement. A model with no record has nothing
+    accepted. This replaced the fixed `CONFIDENCE_THRESHOLD` and
+    `NEVER_AUTO_ACCEPT` on 2026-11-30. Recorded so far:
+    `2026-11-29_14class-g3-midval-sqrt` has no threshold and accepts agreement
+    on `non_gameplay` and `respawning`. `heldout_g3` has no record: its 0.40
+    threshold was removed, being 11.8% wrong against the relabelled game 3.
 
 ## Layout
 
 ```
 pyproject.toml
 labeler/
-  config.py      paths, sample rate, threshold, caps, LLM provider and model id
+  config.py      paths, sample rate, accept rules per model, caps, LLM provider and model id
   classes.py     the 14 classes, the 6 player states, the ranking -> class   (pure)
   guardrails.py  validate_segments(): every check before a save            (pure)
   routing.py     after_predict(), after_llm(), after_context()             (pure)
@@ -419,12 +432,19 @@ on 2026-11-26 against the new labels: 36.9% accuracy, ceiling 81.3% at 2 fps
 and 88.2% at 4 fps; `respawning` precision 28.6% (was 20.6%); 37.5% at the
 sampled frames (was 36.3%); at threshold 0.40 still 11 segments accepted, 5.4%
 wrong.
+**Also stale since 2026-11-30:** every "accepted" figure in this section was
+measured under the accept rule of the time (threshold 0.40, `respawning` and
+`one_on_ledge` never accepted on the model's word, agreement accepted on every
+class). Decision 21 replaced that rule, and the build steps above that name
+`CONFIDENCE_THRESHOLD`, `NEVER_AUTO_ACCEPT` or the old routing signatures are
+history.
 The LLM numbers below are from the old labels and old prompt and are not
 re-measured. The model was trained on the old labels.
 
-Full tables are in `output/eval/` (regenerate with
-`uv run python -m labeler.evaluate --game 3`, and `--fps 4` for the 4 fps
-report).
+Full tables are in `output/eval/`. Running
+`uv run python -m labeler.evaluate --game 3` today gives the same accuracy
+tables against the current labels, but a different threshold sweep (no class
+is left out of it any more), and it overwrites the saved report.
 
 - Model-only accuracy over all game time: **35.7%** (36.3% at the 419 sampled
   frames; `test_metrics.json` reports 39.2% on 490 frames taken from inside
@@ -474,8 +494,8 @@ What this says:
 - **Agreement is a weak reason to accept.** About a fifth of the agreed time
   is wrong with either LLM, and `one_on_ledge` and `respawning` are worse.
   Without the LLM, 15.0% of time was accepted with 5.4% wrong; with it, 41.2%
-  with 21.7% wrong. Decision 7 (agree -> accept) should be revisited; nothing
-  has been changed yet.
+  with 21.7% wrong. Decision 7 (agree -> accept) should be revisited. (It was, on
+  2026-11-30: decision 21.)
 - Part of every error above is the segment boundaries, not the label: errors
   are counted by time, and 18.7% of game time cannot be right with these
   segments whatever label they get.
@@ -559,7 +579,7 @@ principle both repos follow: detection and models *propose*, a person
 | Retrain: a 14-class model | RunItBack | Done: one trained on games 1-2, one on all three. Neither is deployed |
 | Hand-label game 1 of two gold videos, blind | Owner | Done: `g5T1i-l9rrY` and `QgVHJs1CWU0` |
 | **First unseen-video results** on the two gold games: draft both, choose the threshold on one, check it on the other | Here | Done 2026-11-30 (results below). 526 LLM calls |
-| Decide from those numbers: the threshold, whether "model and LLM agree -> accept" is safe enough, and whether drafts save enough time to build the rest | Owner | Open |
+| Decide from those numbers: the threshold, whether "model and LLM agree -> accept" is safe enough, and whether drafts save enough time to build the rest | Owner | Threshold and agreement decided (decision 21). The last is open |
 | Game bounds, the skeleton file, the review screen with spot checks | RunItBack | After the gold results |
 | Read game bounds from a skeleton; mark a random sample of accepted segments `spot_check` | Here | After the gold results |
 | Draft training videos, reviewed in RunItBack's tool | Both | Last |
@@ -597,10 +617,11 @@ every 0.1 s of game time. Scene model `2026-11-29_14class-g3-midval-sqrt`
 - The run made 526 calls: 1,394,952 input tokens and 988,685 output tokens
   (from the run's printed output).
 
-Not decided, and not built: accepting agreement only on a measured class
-list; a `NEVER_AUTO_ACCEPT` list per model (the fixed one suits `heldout_g3`);
-a prompt fix for `game_end`; and whether `heldout_g3` keeps its 0.40
-threshold, which no longer meets the 10% rule against the relabelled game 3.
+Decided from these numbers on 2026-11-30 (decision 21): agreement is accepted
+only on `non_gameplay` and `respawning` for this model, the accept rule is
+recorded per model, and `heldout_g3` loses its 0.40 threshold. Not decided: a
+fix for `game_end`. The two frames the LLM saw show a KO blast and no GAME!
+text, so new wording alone may not be enough.
 
 Agreed with RunItBack for the later steps, not built here yet:
 - **Spot checks.** This pipeline marks a seeded random sample of accepted

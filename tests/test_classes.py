@@ -68,5 +68,14 @@ def test_unknown_state_is_refused(bad):
         scene_from_states(GAMEPLAY, bad, "grounded")
 
 
-def test_never_auto_accept_names_real_classes():
-    assert config.NEVER_AUTO_ACCEPT <= set(CLASSES)
+def test_every_recorded_accept_rule_names_real_classes():
+    for rule in config.ACCEPT_RULE_BY_MODEL.values():
+        assert rule.never_alone <= set(CLASSES) and rule.agree_classes <= set(CLASSES)
+
+
+def test_the_recorded_rules_are_the_measured_ones():
+    midval = config.accept_rule(config.G3_MIDVAL_SHA256)
+    assert midval.threshold is None and midval.agree_classes == {"non_gameplay", "respawning"}
+    # heldout_g3 lost its threshold, and an unknown model has no rule: both accept nothing.
+    for sha in (config.HELDOUT_G3_SHA256, "some unknown model", None):
+        assert config.accept_rule(sha) == config.AcceptRule()

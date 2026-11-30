@@ -3,6 +3,7 @@
 import asyncio
 
 from labeler import config
+from labeler.classes import CLASSES
 from labeler.graph import build_graph
 
 
@@ -26,8 +27,13 @@ def model_segment(start, cls, confidence):
             "min_confidence": confidence, "n_frames": 2}
 
 
-def run(client, threshold=0.6):
-    graph = build_graph(client, threshold=threshold)
+# The rule the old fixed settings amounted to: a threshold, two classes never
+# accepted alone, and agreement accepted on every class.
+RULE = config.AcceptRule(0.6, frozenset({"respawning", "one_on_ledge"}), frozenset(CLASSES))
+
+
+def run(client, rule=RULE):
+    graph = build_graph(client, rule=rule)
     return asyncio.run(graph.ainvoke({"video_id": "XUkRx6CpL04", "game_number": 3}, config={"recursion_limit": 100}))
 
 
@@ -62,7 +68,7 @@ def test_a_refused_save_is_reported_in_the_state():
 
 def test_many_segments_do_not_hit_the_step_limit():
     client = FakeClient([model_segment(i, "non_gameplay", 0.9) for i in range(300)])
-    graph = build_graph(client, threshold=0.6)
+    graph = build_graph(client, rule=RULE)
     state = asyncio.run(graph.ainvoke({"video_id": "XUkRx6CpL04", "game_number": 3}, config={"recursion_limit": 10_000}))
     assert len(client.saved) == 300 and state["cursor"] == 300
 
@@ -99,7 +105,7 @@ def test_with_an_llm_segments_take_all_three_routes(monkeypatch):
     ])
     monkeypatch.setattr(config, "DEFERRED_LABEL", "model")
     llm = FakeLLM({1.5: "respawning", 2.5: "both_airborne", 3.5: None})
-    graph = build_graph(client, llm=llm, threshold=0.6)
+    graph = build_graph(client, llm=llm, rule=RULE)
     state = asyncio.run(graph.ainvoke({"video_id": "XUkRx6CpL04", "game_number": 3}, config={"recursion_limit": 100}))
 
     assert llm.asked == [1.5, 2.5, 3.5]  # the middle of each unsure segment, and never the confident one
@@ -118,7 +124,7 @@ def test_a_deferred_segment_can_carry_the_llm_label_and_says_so(monkeypatch):
     monkeypatch.setattr(config, "DEFERRED_LABEL", "llm")
     client = FakeClientWithFrames([model_segment(0, "one_airborne", 0.3), model_segment(1, "one_airborne", 0.3)])
     llm = FakeLLM({0.5: "both_airborne", 1.5: None})
-    graph = build_graph(client, llm=llm, threshold=0.6)
+    graph = build_graph(client, llm=llm, rule=RULE)
     asyncio.run(graph.ainvoke({"video_id": "XUkRx6CpL04", "game_number": 3}, config={"recursion_limit": 100}))
 
     # The LLM gave a class: the draft carries it, marked as the LLM's and as needing review.
@@ -142,7 +148,7 @@ def disputed_run(monkeypatch, n_segments, max_questions):
     monkeypatch.setattr(config, "DEFERRED_LABEL", "llm")
     client = FakeClientWithFrames([model_segment(i, "one_airborne", 0.3) for i in range(n_segments)])
     llm = FakeLLM({i + 0.5: "both_airborne" for i in range(n_segments)})
-    graph = build_graph(client, llm=llm, threshold=0.6, checkpointer=InMemorySaver(), max_questions=max_questions)
+    graph = build_graph(client, llm=llm, rule=RULE, checkpointer=InMemorySaver(), max_questions=max_questions)
     state = asyncio.run(graph.ainvoke({"video_id": "XUkRx6CpL04", "game_number": 3}, config=RUN))
     return graph, client, state
 
@@ -192,7 +198,7 @@ def test_an_answer_that_is_not_a_class_is_refused_by_the_node(monkeypatch):
 def test_without_a_checkpointer_nobody_is_asked(monkeypatch):
     monkeypatch.setattr(config, "DEFERRED_LABEL", "llm")
     client = FakeClientWithFrames([model_segment(0, "one_airborne", 0.3)])
-    graph = build_graph(client, llm=FakeLLM({0.5: "both_airborne"}), threshold=0.6)
+    graph = build_graph(client, llm=FakeLLM({0.5: "both_airborne"}), rule=RULE)
     state = asyncio.run(graph.ainvoke({"video_id": "XUkRx6CpL04", "game_number": 3}, config={"recursion_limit": 100}))
     assert "__interrupt__" not in state and client.saved[0]["needs_review"] is True
 
@@ -233,7 +239,20 @@ def test_a_model_with_no_measured_threshold_is_never_trusted_alone(monkeypatch):
             {"video_id": "XUkRx6CpL04", "game_number": 3}, config={"recursion_limit": 100}))
         return [(s["source"], s.get("needs_review")) for s in client.saved]
 
-    monkeypatch.setattr(config, "THRESHOLD_BY_MODEL", {"abc": 0.5})
+    monkeypatch.setattr(config, "ACCEPT_RULE_BY_MODEL", {"abc": config.AcceptRule(threshold=0.5)})
     assert sources(ClientNamingItsModel(confident)) == [("model", None)]
-    monkeypatch.setattr(config, "THRESHOLD_BY_MODEL", {"some other model": 0.5})
+    monkeypatch.setattr(config, "ACCEPT_RULE_BY_MODEL", {"some other model": config.AcceptRule(threshold=0.5)})
     assert sources(ClientNamingItsModel(confident)) == [("model", True)]
+
+
+def test_agreement_is_accepted_only_on_the_classes_recorded_for_the_model():
+    # Both segments: the model is unsure and the LLM gives the same class.
+    segments = [model_segment(0, "non_gameplay", 0.3), model_segment(1, "one_airborne", 0.3)]
+    llm = FakeLLM({0.5: "non_gameplay", 1.5: "one_airborne"})
+    client = FakeClientWithFrames(segments)
+    rule = config.AcceptRule(agree_classes=frozenset({"non_gameplay"}))
+    asyncio.run(build_graph(client, llm=llm, rule=rule).ainvoke(
+        {"video_id": "XUkRx6CpL04", "game_number": 3}, config={"recursion_limit": 100}))
+    # non_gameplay is accepted. one_airborne is for the person; this run cannot ask, so it is flagged.
+    assert [(s["class"], s.get("needs_review")) for s in client.saved] == [
+        ("non_gameplay", None), ("one_airborne", True)]

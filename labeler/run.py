@@ -35,6 +35,8 @@ def describe(segment: dict) -> str:
         return "deferred: no LLM was asked"
     if segment["llm_label"] is None:
         return "deferred: LLM's answer failed the checks"
+    if segment["llm_label"] == segment["model_label"]:
+        return "deferred: model and LLM agree, on a class not accepted on agreement"
     return "deferred: model and LLM disagree"
 
 
@@ -94,8 +96,9 @@ async def main() -> int:
     segments = state["segments"]
     total_time = sum(s["end_sec"] - s["start_sec"] for s in segments)
     threshold = state["threshold"]
-    threshold_text = f"threshold {threshold}" if threshold != float("inf") else "no threshold measured for this model"
-    print(f"\n{len(segments)} segments, {total_time:.1f} s of video ({threshold_text})")
+    threshold_text = f"threshold {threshold}" if threshold is not None else "nothing accepted on the model's word alone"
+    agree_text = ", ".join(state["agree_classes"]) or "no class"
+    print(f"\n{len(segments)} segments, {total_time:.1f} s of video ({threshold_text}; agreement accepted on: {agree_text})")
     counts, seconds = Counter(), Counter()
     for s in segments:
         counts[describe(s)] += 1

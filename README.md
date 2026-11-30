@@ -3,8 +3,8 @@
 A pipeline that drafts scene labels for Super Smash Bros. Ultimate gameplay
 video, so a person corrects a draft instead of labelling from nothing. A small
 vision model labels every frame, an LLM gives a second opinion where the model
-can't be trusted, and a person is asked about the segments the two disagree
-on. Every label in the draft records who decided it.
+can't be trusted, and a person is asked about the rest: where the two
+disagree, or agree on a class where agreement has not been measured as safe. Every label in the draft records who decided it.
 
 It is built with [LangGraph](https://langchain-ai.github.io/langgraph/) (the
 workflow) and an [MCP](https://modelcontextprotocol.io/) server (the only
@@ -40,29 +40,33 @@ MCP server (only door to data)        LangGraph workflow (typed state)
      checks everything first             |                                |
                                          +- model is trusted -> accept ---+
                                          +- otherwise -------> llm_opinion|
-                                         |                       +- agrees ----> accept --+
-                                         |                       +- disagrees -> human ---+  (run pauses)
+                                         |                       +- agrees on a safe class -> accept
+                                         |                       +- anything else -> human --+  (run pauses)
                                          |                       +- past the question cap -> defer
                                          +- no segments left -> save_draft -> END
 ```
 
 One segment is handled per trip round the loop. With `--no-llm`, segments the
 model is not trusted with go straight to `defer`. An LLM answer that fails
-the checks takes the same path as a disagreement.
+the checks takes the same path as a disagreement, and so does agreement on a
+class that is not recorded as safe for the model.
 
 | Actor | Job | Never does |
 |---|---|---|
-| Small model (ONNX; 8 classes in the default model, 10 in the newest) | Labels 2 frames per second, with a confidence. Neighbouring frames with the same label become one segment | Decide alone on `respawning` or `one_on_ledge`, which it predicts about 5 times too often |
+| Small model (ONNX; 8 classes in the default model, 10 in the newest) | Labels 2 frames per second, with a confidence. Neighbouring frames with the same label become one segment | Decide alone, unless a confidence threshold has been measured for that model. None has one today |
 | LLM (Gemini) | Looks at a segment's middle frame and says what kind of screen it is and, for gameplay, what each player is doing, with a one-line reason | Pick the class, decide where a segment goes, touch files |
-| Person | Settles disagreements in the terminal: takes the model's label, the LLM's, or types another | - |
+| Person | Settles what the model and LLM cannot, in the terminal: takes the model's label, the LLM's, or types another | - |
 | Code | Turns the LLM's answer into a class with fixed rules (a whole-screen class first, then a ranking of the two player states), routes every segment, checks everything before a save | - |
 
 The coordinator is fixed code, not an LLM. The LLM is called only where
 judgement is needed, and it is asked one narrow question.
 
-**A segment is accepted without a person** when the model's lowest frame
-confidence is at least 0.40 and its label is not `respawning` or
-`one_on_ledge`, or when the LLM's class matches the model's. Anything else
+**What is accepted without a person is recorded for each scene model**, under
+the hash of its model file, from measurements on videos it has not seen: a
+confidence threshold for the model's word alone, classes never accepted that
+way, and the classes on which "model and LLM agree" is accepted. A model with
+no record has nothing accepted. For the newest model there is no threshold,
+and agreement is accepted on `non_gameplay` and `respawning` only. Anything else
 goes to the person, up to 10 questions a run. Past that, the segment is
 written with `needs_review: true`.
 
@@ -143,8 +147,10 @@ What this shows:
   | `QgVHJs1CWU0` | `non_gameplay`, `one_on_ledge`, `pre_game`, `respawning` | 11.8% of game time accepted, 5.0% of it wrong |
 
 - **So about a tenth of a new game could be accepted without a person**, with
-  this model and this LLM. The pipeline does not use a class list yet: it
-  still accepts agreement on every class.
+  this model and this LLM. The pipeline now accepts agreement on
+  `non_gameplay` and `respawning` only, the list chosen on `g5T1i-l9rrY` and
+  checked on `QgVHJs1CWU0`. `pre_game` and `one_on_ledge` are left out: they
+  qualified only the other way round, from 3.5 s and 3.0 s of agreed time.
 - **The LLM never answered `game_end`.** It called the GAME! screen gameplay
   on both videos (the 2 segments whose middle frame showed it). The small model finds that class well (93.5%
   and 100% recall). The prompt has not been changed or re-measured.
@@ -170,7 +176,11 @@ Read these with care:
 ### On game 3 of the training video (the first demo, 2026-11-24)
 
 These are older results, with an older scene model (`heldout_g3`, 8 classes),
-the older LLM question and the labels as they were then.
+the older LLM question, the labels as they were then, and the accept rule of
+the time: threshold 0.40, `respawning` and `one_on_ledge` never accepted on
+the model's word, and agreement accepted on every class. The pipeline no
+longer uses that rule, and the current code does not reproduce the
+"accepted" rows below.
 The small model was trained on games 1 and 2 only, so game 3 is the one game
 of that video it has never seen. The evaluation refuses to score any other game of this video. Each draft
 is compared with the hand labels every 0.1 s of game time (2,091 points).
@@ -193,7 +203,7 @@ below was measured with the new question. The model-only numbers were re-run
 after the change and were the same. Game 3 has since been relabelled with
 the three new classes (2026-11-29). Against those labels the old model scores
 34.2%, and at threshold 0.40 it accepts 11 segments with 11.8% of the time
-wrong, which no longer meets the 10% rule.
+wrong (under the same old rule), which no longer meets the 10% rule.
 
 #### The small model alone
 
@@ -266,13 +276,16 @@ What this shows:
 It needs files that are not in this repo: the video, the hand labels (both in
 a RunItBack checkout) and the trained model (`models/heldout_g3/`, or any
 model folder named in `LABELER_MODEL_DIR`). Each draft records which model
-and which LLM prompt produced it. The 0.40 confidence threshold was measured
-for `heldout_g3` only: with any other model, nothing is accepted on the
-model's word alone until a threshold is measured for it.
+and which LLM prompt produced it. What a run accepts without a person depends
+on the model (see above). `heldout_g3`, the default, has no record: its 0.40
+threshold was removed on 2026-11-30, because against the relabelled game 3 it
+no longer met the 10% rule. So with the default model every segment goes to
+the LLM and then to the person, up to 10 questions; the rest are written
+with `needs_review: true`.
 
 ```
 uv sync
-uv run pytest                                  # 179 tests, no video or key needed
+uv run pytest                                  # 184 tests, no video or key needed
 export GEMINI_API_KEY=...                      # from your keychain, not a file
 uv run python -m labeler.run --game 3          # label a game; asks up to 10 questions
 uv run python -m labeler.run --game 3 --no-llm --max-questions 0   # model only, nothing asked
@@ -333,9 +346,6 @@ file), and one game needs about 200.
 
 ## Next
 
-- **Accept agreement only on the classes the gold videos support**, in place
-  of accepting it on every class. The list is measured; the routing does not
-  use it yet.
 - **Fix the LLM's question so it recognises the GAME! screen**, then re-measure.
 - **More hand-labelled training videos.** The small model has seen two games
   of one video.
