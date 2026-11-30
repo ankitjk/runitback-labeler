@@ -34,6 +34,7 @@ files only**, never by importing its code:
 |------|------|
 | Human labels, training videos | `~/Projects/RunItBack/data/scene_classifier/raw_labels/<video_id>.json` |
 | Human labels, gold (test-only) videos | `~/Projects/RunItBack/data/scene_classifier/gold_labels/<video_id>.json`, marked `"role": "gold"` |
+| Label skeletons (detected game bounds, no labels; read-only) | `~/Projects/RunItBack/data/scene_classifier/skeletons/<video_id>.json` |
 | Video | `~/Projects/RunItBack/.video_cache/XUkRx6CpL04.mp4` (~470 MB) |
 | Labelling GUI | `~/Projects/RunItBack/tools/scene_labeler.py` - opens a draft with `--labels <file>` |
 | Model used here | `models/heldout_g3/scene_classifier.onnx` + `class_mapping.json` (this repo, gitignored) |

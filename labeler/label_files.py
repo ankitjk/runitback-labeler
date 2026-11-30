@@ -1,4 +1,4 @@
-"""Finding a video's hand-label file in RunItBack. Read-only: nothing here writes.
+"""Finding a video's hand-label file, and its label skeleton, in RunItBack. Read-only: nothing here writes.
 
 RunItBack keeps hand labels in two folders. A training video's file is in
 raw_labels/. A gold video's file is in gold_labels/ and says "role": "gold":
@@ -13,6 +13,10 @@ from labeler.guardrails import check_video_id
 
 TRAINING = "training"
 GOLD = "gold"
+
+
+class NoLabelFile(ValueError):
+    """The video has no hand-label file (and, from resolve_game, no skeleton either)."""
 
 
 def _read(path, video_id: str) -> dict:
@@ -42,7 +46,113 @@ def load(video_id: str) -> tuple[dict, str]:
         if data.get("role") == GOLD:
             raise ValueError(f"the label file for {video_id!r} says role \"gold\" but is in the training folder")
         return data, TRAINING
-    raise ValueError(f"no game list for {video_id!r}")
+    raise NoLabelFile(f"no game list for {video_id!r}")
+
+
+def load_skeleton(video_id: str) -> dict | None:
+    """The video's label skeleton, or None if it has none. Refuses one this code cannot trust.
+
+    A skeleton lists a video's games as RunItBack's detection found them, with
+    no labels. Its bounds are proposals: nobody has confirmed them.
+    """
+    check_video_id(video_id)
+    path = config.SKELETONS_DIR / f"{video_id}.json"
+    if not path.is_file():
+        return None
+    data = _read(path, video_id)
+    if data.get("format") != config.SKELETON_FORMAT:
+        raise ValueError(f"the skeleton for {video_id!r} has format {data.get('format')!r}, not {config.SKELETON_FORMAT}")
+    if data.get("role") not in (TRAINING, GOLD):
+        raise ValueError(f"the skeleton for {video_id!r} does not say role \"training\" or \"gold\"")
+    return data
+
+
+def _number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _bounds(game: dict, video_id: str, where: str) -> tuple[float, float]:
+    start, end = game.get("start_sec"), game.get("end_sec")
+    if not (_number(start) and _number(end) and start < end):
+        raise ValueError(f"game {game.get('game_number')!r} of {video_id!r} in {where} has no usable start and end")
+    return float(start), float(end)
+
+
+def resolve_game(video_id: str, game_number: int) -> dict:
+    """Where a game's bounds come from: the hand-label file if it has the game, else the skeleton.
+
+    Returns {"source": "labels" | "skeleton", "role", "file", "game", "start_sec",
+    "end_sec", "notes"}. The rules, agreed with RunItBack:
+    - a video whose skeleton and label file give different roles is refused;
+    - the hand-label file's bounds win for every game it has;
+    - a gold video's game is never taken from a skeleton: it has to be in the
+      hand-label file, labelled, before anything drafts it;
+    - a skeleton game is cut back where its edge runs into a game the label
+      file has, so a draft never covers time that belongs to a hand-labelled
+      game. If the two files disagree by more than an edge, it is refused.
+
+    For a video with no label file, the skeleton's role is the only word on
+    whether the video is gold. That role is typed by the person who made the
+    skeleton, and nothing here can check it.
+    """
+    try:
+        labels, role = load(video_id)
+    except NoLabelFile:
+        labels, role = None, None
+    skeleton = load_skeleton(video_id)
+    if labels is None and skeleton is None:
+        raise NoLabelFile(f"no game list for {video_id!r}")
+    if labels is not None and skeleton is not None and skeleton["role"] != role:
+        raise ValueError(
+            f"{video_id!r} has {role} hand labels but its skeleton says role {skeleton['role']!r}; "
+            "a video must be one or the other, so nothing is drafted until they match"
+        )
+    role = role or skeleton["role"]
+
+    hand_games = labels.get("games", []) if labels else []
+    for game in hand_games:
+        if game.get("game_number") == game_number:
+            start, end = _bounds(game, video_id, "the label file")
+            return {"source": "labels", "role": role, "file": labels, "game": game,
+                    "start_sec": start, "end_sec": end, "notes": []}
+    if skeleton is None:
+        raise ValueError(f"video {video_id!r} has no game {game_number!r}")
+    game = find_game(skeleton, video_id, game_number)
+    if role == GOLD:
+        raise ValueError(
+            f"game {game_number} of gold video {video_id!r} is only in its skeleton; "
+            "a gold game is labelled by hand before any draft of it is made"
+        )
+    # A skeleton game holds proposed bounds and nothing else. One that has been
+    # labelled or renamed in place is not something to draft over.
+    if game.get("status") != "skeleton" or game.get("labels"):
+        raise ValueError(
+            f"the skeleton's game {game_number} of {video_id!r} is not an empty skeleton game "
+            f"(status {game.get('status')!r}, {len(game.get('labels') or [])} labels)"
+        )
+    start, end = _bounds(game, video_id, "the skeleton")
+    notes = []
+    for other in hand_games:
+        other_start, other_end = _bounds(other, video_id, "the label file")
+        if other_end <= start or other_start >= end:
+            continue
+        disagree = ValueError(
+            f"the skeleton's game {game_number} of {video_id!r} ({game['start_sec']}-{game['end_sec']} s) and game "
+            f"{other.get('game_number')} of the hand-label file ({other_start}-{other_end} s) cover the same time, "
+            "so the two files disagree about the games"
+        )
+        if other_start <= start and other_end < end:  # the hand game covers this game's start
+            notes.append(f"start moved from {start} s to {other_end} s, the end of hand-labelled game {other.get('game_number')}")
+            start = other_end
+        elif other_start > start and other_end >= end:  # the hand game covers this game's end
+            notes.append(f"end moved from {end} s to {other_start} s, the start of hand-labelled game {other.get('game_number')}")
+            end = other_start
+        else:  # one lies inside the other
+            raise disagree
+        if start >= end:
+            raise disagree
+    return {"source": "skeleton", "role": role, "file": skeleton, "game": game,
+            "start_sec": start, "end_sec": end, "notes": notes}
 
 
 def find_game(data: dict, video_id: str, game_number: int) -> dict:

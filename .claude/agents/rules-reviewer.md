@@ -20,11 +20,12 @@ were skipped.
    the RunItBack root for writing. Nothing writes to `raw_labels/`.
 2. **Data goes through the MCP server only.** Only `labeler/server.py` and
    `labeler/inference.py` import `cv2` or `onnxruntime`, or open the video,
-   the model or the ground-truth file. The one allowed exception is
+   the model, the ground-truth file or a label skeleton. The one allowed exception is
    `labeler/evaluate.py` reading the human labels to score a draft.
 3. **`predict_segments` does not see the answers.** In the server, the
    ground-truth file is used for a game's `start_sec`, `end_sec` and `stage`
-   only. Its `labels` are never read.
+   only. Its `labels` are never read. A game no ground-truth file has may
+   take its bounds from a label skeleton (PLAN.md decision 22).
 4. **Guardrails are in code.** Every rule listed under `save_draft_labels` in
    `PLAN.md` has a check in `labeler/guardrails.py` and a unit test. The LLM's
    answer is validated in code before use. A rule that exists only as prompt

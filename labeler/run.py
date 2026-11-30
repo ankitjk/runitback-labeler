@@ -109,6 +109,10 @@ async def main() -> int:
     if llm is not None:
         print(f"LLM ({llm.model}): {llm.calls_made} new calls ({llm.tokens_in} tokens in, {llm.tokens_out} out), the rest from the cache")
     result = state["save_result"]
+    if result.get("bounds_source") == "skeleton":
+        print("The game's start and end came from detection (a label skeleton). Nobody has confirmed them.")
+    for warning in result.get("warnings", []):
+        print(f"  warning: {warning}")
     if not result["saved"]:
         print("Draft NOT saved:")
         for error in result["errors"]:

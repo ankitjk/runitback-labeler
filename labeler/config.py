@@ -11,6 +11,10 @@ RUNITBACK_ROOT = Path(os.environ.get("RUNITBACK_ROOT", "~/Projects/RunItBack")).
 VIDEO_CACHE_DIR = RUNITBACK_ROOT / ".video_cache"
 GROUND_TRUTH_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "raw_labels"  # training videos' hand labels
 GOLD_LABELS_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "gold_labels"  # gold (test-only) videos' hand labels
+# Label skeletons: a video's games found by RunItBack's detection, with no labels
+# (tools/make_label_skeleton.py there). They give game bounds for a game no hand-label file has.
+SKELETONS_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "skeletons"
+SKELETON_FORMAT = 1
 
 # The scene model's folder: scene_classifier.onnx and class_mapping.json. Set
 # LABELER_MODEL_DIR to use another model, for example a run folder written by RunItBack.
