@@ -5,8 +5,8 @@ truth here for the LLM prompt, the human review screen, and the evaluation. Do
 not reword their meaning; if something is ambiguous, ask the owner.
 
 Everything from "Terms" to "Whole-screen classes" is copied unchanged from
-`~/Projects/RunItBack/docs/SCENE_CLASSES.md` (the master) as it was on
-RunItBack's `main` on 2026-11-29 (commit `d82870a`). If they differ, the master
+`~/Projects/RunItBack/docs/SCENE_CLASSES.md` (the master) as it was at
+RunItBack commit `20ce250` (2026-11-30, on its `main`). If they differ, the master
 wins: re-copy it. Only the last section ("For this labeller") is specific to
 this repo.
 
@@ -97,9 +97,16 @@ screen (the characters' entrances) through the countdown, until GO! appears.
 The first frame showing GO! is gameplay: the players can act from that frame.
 
 **game_end** - The **GAME!** screen, or the **TIME!** screen when the clock
-runs out, from the first frame it appears until the white flash that wipes to
-the results screen; `non_gameplay` starts at the flash's first frame. (The
-GAME! screen was `respawning` from 2026-11-25 to 2026-11-26.)
+runs out, from the first frame the text appears until the wipe to the results
+screen. The wipe depends on the broadcast: a white flash, hexagons, or another
+transition. `non_gameplay` starts at the wipe's first frame.
+
+The text is not on screen for the whole stretch. It shows for the first second
+or so. After it fades, the game's last moment stays on screen, almost still,
+with the HUD showing, for about 1.5-2 seconds more. Those frames are still
+`game_end`, although a single frame can look like gameplay or a KO (on both
+gold games, 2026-11-30). (The GAME! screen was `respawning` from 2026-11-25 to
+2026-11-26.)
 
 **finishing_blow** - The **red flash** the game shows when it calculates that
 a hit is likely to knock out a player on their **final stock**. From the first
@@ -118,10 +125,12 @@ Order of checks for a frame: `non_gameplay` / `pre_game` / `game_end` ->
   comes from fixed rules, which are unit-tested.
 - The LLM sees one frame. `pre_game`, `game_end` and `finishing_blow` are
   defined partly by what comes before or after (until GO! appears, until the
-  white flash), so a single frame near one of those moments may not be enough
+  wipe), so a single frame near one of those moments may not be enough
   to tell. Measured on two gold games on 2026-11-30 (see the README): the LLM
   never answered `game_end`, and the games hold too little `pre_game` and
-  `finishing_blow` to say much about those.
+  `finishing_blow` to say much about those. That was measured with the
+  `game_end` wording before RunItBack commit `20ce250`; the LLM has not been asked with
+  the current wording.
 - The scene models built so far output 8 or 10 of the 14 classes (see
   `class_mapping.json` beside each model). The other classes can only come
   from the LLM or a person.

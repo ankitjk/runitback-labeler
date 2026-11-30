@@ -605,8 +605,8 @@ every 0.1 s of game time. Scene model `2026-11-29_14class-g3-midval-sqrt`
 - Agree-classes chosen on A: `non_gameplay`, `respawning`; on B they accept
   9.2% of game time with 1.9% wrong. Chosen on B: those two, `one_on_ledge`
   and `pre_game`; on A they accept 11.8% with 5.0% wrong.
-- The LLM never answered `game_end` (the 2 segments whose middle frame showed
-  the GAME! screen were both called gameplay). Not fixed, not re-measured.
+- The LLM never answered `game_end` (the 2 segments whose middle frame fell
+  inside `game_end` were both called gameplay). Not fixed, not re-measured.
 - The model over-predicts `pre_game`: 8.0 s against 0.1 s true on A, 30.0 s
   against 3.6 s on B.
 - The all-games model (`2026-11-30_14class-all-games-sqrt`), model only:
@@ -621,7 +621,9 @@ Decided from these numbers on 2026-11-30 (decision 21): agreement is accepted
 only on `non_gameplay` and `respawning` for this model, the accept rule is
 recorded per model, and `heldout_g3` loses its 0.40 threshold. Not decided: a
 fix for `game_end`. The two frames the LLM saw show a KO blast and no GAME!
-text, so new wording alone may not be enough.
+text, so new wording alone may not be enough. The definition was reworded in
+RunItBack commit `20ce250` to say the text fades early (prompt now
+`v2_d854a784`); the LLM has not been asked with it.
 
 Agreed with RunItBack for the later steps, not built here yet:
 - **Spot checks.** This pipeline marks a seeded random sample of accepted

@@ -152,8 +152,11 @@ What this shows:
   checked on `QgVHJs1CWU0`. `pre_game` and `one_on_ledge` are left out: they
   qualified only the other way round, from 3.5 s and 3.0 s of agreed time.
 - **The LLM never answered `game_end`.** It called the GAME! screen gameplay
-  on both videos (the 2 segments whose middle frame showed it). The small model finds that class well (93.5%
-  and 100% recall). The prompt has not been changed or re-measured.
+  on both videos (the 2 segments whose middle frame fell inside `game_end`). The small model finds that class well (93.5%
+  and 100% recall). The frames it was shown come after the GAME! text has
+  faded. The `game_end` definition was reworded afterwards to say so; the LLM
+  has not been asked again with the new wording, so every LLM number here is
+  from the older one (prompt `v2_9fc4f7cf`).
 - **The LLM is better than the model at some classes and worse at others.**
   `one_offstage` recall is 82% and 81% (model 52%, 62%). Its `respawning`
   precision is 62% and 48% (model 80%, 80%).
