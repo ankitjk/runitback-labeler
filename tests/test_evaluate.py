@@ -95,10 +95,63 @@ def test_llm_accuracy_counts_a_missing_answer_as_wrong():
 
 def test_agreement_reports_how_often_both_are_wrong_together():
     points, m = llm_case()
-    everything, on_ledge, respawning = ev.agreement(points, m)
+    everything, grounded, respawning = ev.agreement(points, m)
     assert everything == {"where": "all classes", "sec": 2.0, "wrong_sec": 1.0, "error": pytest.approx(0.5)}
+    assert grounded == {"where": "both_grounded", "sec": 1.0, "wrong_sec": 0.0, "error": 0.0}
     assert respawning == {"where": "respawning", "sec": 1.0, "wrong_sec": 1.0, "error": 1.0}
-    assert on_ledge["sec"] == 0.0 and on_ledge["error"] is None
+
+
+def agreed(cls, sec, wrong_sec):
+    return {"where": cls, "sec": sec, "wrong_sec": wrong_sec, "error": wrong_sec / sec}
+
+
+def test_agree_classes_need_a_low_error_and_enough_agreed_time():
+    rows = [agreed("all classes", 40.0, 6.0), agreed("non_gameplay", 20.0, 0.0),
+            agreed("one_airborne", 19.0, 6.0),   # too often wrong
+            agreed("pre_game", 1.0, 0.0)]        # right, but 1 s is no measurement
+    assert ev.choose_agree_classes(rows, 0.10, 2.0) == ["non_gameplay"]
+    # exactly at the limit does not qualify: the rule is "under"
+    assert ev.choose_agree_classes([rows[0], agreed("respawning", 10.0, 1.0)], 0.10, 2.0) == []
+
+
+def test_agreed_time_for_counts_only_the_chosen_classes():
+    rows = [agreed("all classes", 30.0, 7.0), agreed("non_gameplay", 20.0, 1.0), agreed("one_airborne", 10.0, 6.0)]
+    assert ev.agreed_time_for(rows, ["non_gameplay"], 100.0) == {
+        "sec": 20.0, "wrong_sec": 1.0, "error": pytest.approx(0.05), "coverage": pytest.approx(0.2)}
+    # a chosen class the two never agreed on in this game adds nothing
+    assert ev.agreed_time_for(rows, ["pre_game"], 100.0)["error"] is None
+
+
+def test_the_agree_classes_come_from_the_first_game_only():
+    def report(video, rows):
+        r = game_report(video, "gold", [sweep_row(0.4, 40, 30)], [])
+        r["llm"]["agreement"] = rows
+        return r
+    a = report("VID_A", [agreed("all classes", 30.0, 6.0), agreed("non_gameplay", 20.0, 0.0), agreed("one_airborne", 10.0, 6.0)])
+    b = report("VID_B", [agreed("all classes", 30.0, 9.0), agreed("non_gameplay", 10.0, 3.0), agreed("one_airborne", 20.0, 0.0)])
+    pair = ev.pair_report(a, b, 0.10)
+    # Game B alone would have picked one_airborne. It has no say.
+    assert pair["agree_classes"] == ["non_gameplay"]
+    assert pair["games"]["checked_on"]["agree_classes"]["error"] == pytest.approx(0.3)
+    text = ev.pair_markdown(pair)
+    assert "Chosen classes: non_gameplay" in text and "does not use this list yet" in text
+
+
+def test_accuracy_away_from_edges_leaves_out_points_beside_a_human_boundary():
+    t = truth((0.0, 1.0, "both_grounded"), (1.0, 2.0, "one_airborne"))
+    m = model((0.0, 1.2, "both_grounded", 0.9), (1.2, 2.0, "one_airborne", 0.9))
+    points = ev.build_points(t, m, 0.0, 2.0)
+    assert ev.accuracy(points) == pytest.approx(18 / 20)        # wrong at 1.05 and 1.15
+    away = ev.accuracy_away_from_edges(points, t)
+    # dropped: 0.05, 0.95, 1.05, 1.95 (within 0.1 s of an edge at 0, 1 or 2); 1.15 stays, and is wrong
+    assert away == {"sec": 1.6, "accuracy": pytest.approx(15 / 16)}
+
+
+def test_llm_per_class_scores_the_llms_label():
+    points, m = llm_case()
+    rows = {r["class"]: r for r in ev.llm_report(points, m, "x", "v")["per_class"]}
+    assert rows["both_grounded"]["recall"] == 1.0 and rows["both_grounded"]["precision"] == 1.0
+    assert rows["one_airborne"]["recall"] == 0.0 and rows["respawning"]["precision"] == 0.0
 
 
 def test_disagreement_counts_who_matched_the_human():

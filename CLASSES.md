@@ -119,9 +119,11 @@ Order of checks for a frame: `non_gameplay` / `pre_game` / `game_end` ->
 - The LLM sees one frame. `pre_game`, `game_end` and `finishing_blow` are
   defined partly by what comes before or after (until GO! appears, until the
   white flash), so a single frame near one of those moments may not be enough
-  to tell. How well the LLM does on these three classes has not been measured.
-- The scene models built so far output 8 of the 14 classes (see
+  to tell. Measured on two gold games on 2026-11-30 (see the README): the LLM
+  never answered `game_end`, and the games hold too little `pre_game` and
+  `finishing_blow` to say much about those.
+- The scene models built so far output 8 or 10 of the 14 classes (see
   `class_mapping.json` beside each model). The other classes can only come
   from the LLM or a person.
 - `XUkRx6CpL04` had not been relabelled with the three new classes when this
-  was copied, so its hand labels do not contain them yet.
+  was copied. It has been since (2026-11-29).

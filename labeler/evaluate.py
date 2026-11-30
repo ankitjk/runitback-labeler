@@ -141,12 +141,26 @@ def accuracy(points: list[dict]) -> float:
     return sum(p["truth"] == p["model"] for p in points) / len(points) if points else 0.0
 
 
-def per_class(points: list[dict]) -> list[dict]:
+def accuracy_away_from_edges(points: list[dict], truth: list[dict], margin: float = GRID_SEC) -> dict:
+    """Accuracy leaving out the points within `margin` of where a human label starts or ends.
+
+    Those points sit on a scene change, where a segment made from 2 frames a
+    second is often wrong by timing alone. This figure shows the labels' quality
+    with most of that timing error taken out; it is not a replacement for the
+    all-game-time figure.
+    """
+    edges = sorted({label[key] for label in truth for key in ("start_sec", "end_sec")})
+    kept = [p for p in points if all(abs(p["t"] - edge) > margin + 1e-9 for edge in edges)]
+    return {"sec": round(len(kept) * GRID_SEC, 1), "accuracy": accuracy(kept)}
+
+
+def per_class(points: list[dict], given=lambda p: p["model"]) -> list[dict]:
+    """Recall and precision by time for each class. `given` picks the label being scored at a point."""
     rows = []
     for cls in CLASSES:
         true_n = sum(p["truth"] == cls for p in points)
-        predicted_n = sum(p["model"] == cls for p in points)
-        correct = sum(p["truth"] == cls and p["model"] == cls for p in points)
+        predicted_n = sum(given(p) == cls for p in points)
+        correct = sum(p["truth"] == cls and given(p) == cls for p in points)
         if true_n == 0 and predicted_n == 0:
             continue
         rows.append({
@@ -216,9 +230,36 @@ def agreement(points: list[dict], segments: list[dict]) -> list[dict]:
     """Where the model and the LLM give the same class: how much time, and how much of it is wrong."""
     agreed = [p for p in points if _llm_verdict(segments[p["segment"]]) == "agree"]
     rows = [{"where": "all classes", **_time_and_error(agreed)}]
-    for cls in sorted(config.NEVER_AUTO_ACCEPT):
-        rows.append({"where": cls, **_time_and_error([p for p in agreed if p["model"] == cls])})
+    for cls in CLASSES:
+        of_class = [p for p in agreed if p["model"] == cls]
+        if of_class:
+            rows.append({"where": cls, **_time_and_error(of_class)})
     return rows
+
+
+def choose_agree_classes(rows: list[dict], max_error: float, min_sec: float) -> list[str]:
+    """The classes whose agreed time is under max_error wrong, from agreement() rows.
+
+    A class needs at least min_sec of agreed time to qualify: an error rate
+    measured on a second or two says nothing.
+    """
+    return [
+        row["where"] for row in rows[1:]
+        if row["sec"] >= min_sec and row["error"] < max_error
+    ]
+
+
+def agreed_time_for(rows: list[dict], classes: list[str], labelled_sec: float) -> dict:
+    """What accepting agreement on only these classes gives, from one game's agreement() rows."""
+    chosen = [row for row in rows[1:] if row["where"] in classes]
+    sec = round(sum(row["sec"] for row in chosen), 1)
+    wrong = round(sum(row["wrong_sec"] for row in chosen), 1)
+    return {
+        "sec": sec,
+        "wrong_sec": wrong,
+        "error": wrong / sec if sec else None,
+        "coverage": sec / labelled_sec if labelled_sec else None,
+    }
 
 
 def disagreement(points: list[dict], segments: list[dict]) -> dict:
@@ -264,6 +305,7 @@ def llm_report(points: list[dict], segments: list[dict], model_id: str, prompt_i
         "model_id": model_id,
         "prompt_id": prompt_id,
         "accuracy": llm_accuracy(points, segments),
+        "per_class": per_class(points, lambda p: segments[p["segment"]].get("llm_label")),
         "finishing_blow_segments": sum(s.get("llm_label") == "finishing_blow" for s in segments),
         "failed_check_segments": sum(s.get("llm_error") is not None for s in segments),
         "agreement": agreement(points, segments),
@@ -310,11 +352,16 @@ def pair_report(chosen_on: dict, checked_on: dict, max_error: float) -> dict:
     is the honest number: nothing about it influenced the choice.
     """
     threshold = choose_threshold(chosen_on["sweep"], max_error)
+    agree_classes = None
+    if "llm" in chosen_on and "llm" in checked_on:
+        agree_classes = choose_agree_classes(chosen_on["llm"]["agreement"], max_error, config.MIN_AGREED_SEC)
     result = {
         "scene_model": chosen_on.get("scene_model"),
         "scene_model_sha256": chosen_on.get("scene_model_sha256"),
         "max_error": max_error,
         "threshold": threshold,
+        "agree_classes": agree_classes,
+        "min_agreed_sec": config.MIN_AGREED_SEC,
         "games": {},
     }
     for name, report in (("chosen_on", chosen_on), ("checked_on", checked_on)):
@@ -325,6 +372,8 @@ def pair_report(chosen_on: dict, checked_on: dict, max_error: float) -> dict:
                 game["with_llm"] = _row_at(report["llm"]["sweep"], threshold)
         if "llm" in report:
             game["agreement"] = report["llm"]["agreement"][0]
+        if agree_classes is not None:
+            game["agree_classes"] = agreed_time_for(report["llm"]["agreement"], agree_classes, report["labelled_sec"])
         result["games"][name] = game
     return result
 
@@ -394,6 +443,34 @@ def pair_markdown(pair: dict) -> str:
         for label, game in (("Chosen on", a), ("Checked on", b)):
             row = game["agreement"]
             lines.append(f"| {label}: {name(game)} | {row['sec']} | {row['wrong_sec']} | {_pct(row['error'])} |")
+    if pair.get("agree_classes") is not None:
+        classes = pair["agree_classes"]
+        lines += [
+            "",
+            "## Classes safe to accept when the model and the LLM agree",
+            "",
+            f"Rule: a class qualifies if, on the first game, the two agreed on it for at least "
+            f"{pair['min_agreed_sec']} s and under {pair['max_error']:.0%} of that time was wrong.",
+            "",
+        ]
+        if not classes:
+            lines.append("**No class meets the rule on the first game.**")
+        else:
+            lines += [
+                f"**Chosen classes: {', '.join(classes)}**",
+                "",
+                "Accepting agreement on those classes only. The second row is the one to quote.",
+                "",
+                "| Game | Share of game time | Accepted (s) | Wrong (s) | Error |",
+                "|---|---|---|---|---|",
+            ]
+            for label, game in (("Chosen on", a), ("Checked on", b)):
+                row = game["agree_classes"]
+                lines.append(
+                    f"| {label}: {name(game)} | {_pct(row['coverage'])} | {row['sec']} "
+                    f"| {row['wrong_sec']} | {_pct(row['error'])} |"
+                )
+        lines += ["", "The pipeline does not use this list yet: today it accepts agreement on every class."]
     lines += [
         "",
         "This report changes nothing. The pipeline uses a threshold for this model only once a person "
@@ -420,6 +497,8 @@ def to_markdown(report: dict) -> str:
         "|---|---|",
         f"| Model-only accuracy, all game time | {_pct(report['model_accuracy'])} |",
         f"| Model-only accuracy, at the {report['sampled']['frames']} sampled frames | {_pct(report['sampled']['accuracy'])} |",
+        f"| Model-only accuracy, leaving out points within {GRID_SEC} s of a human label's edge "
+        f"({report['away_from_edges']['sec']} s kept) | {_pct(report['away_from_edges']['accuracy'])} |",
         f"| Segmentation ceiling (best single label per model segment) | {_pct(report['segmentation_ceiling'])} |",
         "",
         "## Per class (by time)",
@@ -474,7 +553,18 @@ def _llm_markdown(llm: dict, model_accuracy: float, ceiling: float) -> list[str]
         f"| Segments the LLM labelled finishing_blow | {llm['finishing_blow_segments']} |",
         f"| Segments where the LLM's answer failed the checks | {llm['failed_check_segments']} |",
         "",
+        "### LLM only, per class (by time)",
+        "",
+        "| Class | True (s) | Predicted (s) | Recall | Precision |",
+        "|---|---|---|---|---|",
+        *(
+            f"| {row['class']} | {row['true_sec']} | {row['predicted_sec']} | {_pct(row['recall'])} | {_pct(row['precision'])} |"
+            for row in llm["per_class"]
+        ),
+        "",
         "### When the model and the LLM agree",
+        "",
+        "By the class they agreed on. Classes they never agreed on are left out.",
         "",
         "| Class | Agreed (s) | Wrong (s) | Error |",
         "|---|---|---|---|",
@@ -546,6 +636,7 @@ async def evaluate(video_id: str, game_number: int, sample_fps: int | None = Non
         "segments": len(segments),
         "labelled_sec": round(len(points) * GRID_SEC, 1),
         "model_accuracy": accuracy(points),
+        "away_from_edges": accuracy_away_from_edges(points, truth),
         "sampled": sampled_frame_accuracy(truth, prediction, segments),
         "segmentation_ceiling": segmentation_ceiling(points),
         "per_class": per_class(points),

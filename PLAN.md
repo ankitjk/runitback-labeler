@@ -179,6 +179,10 @@ action (which frame to look at) in a loop. Everything around it is fixed.
     accepted on the model's word alone. The number to quote is game B's. The
     command writes a report and changes nothing: a person adds the threshold
     to `THRESHOLD_BY_MODEL`.
+    With `--llm` the same command also chooses the classes on which "model and
+    LLM agree" is safe: a class qualifies if the two agreed on it for at least
+    `MIN_AGREED_SEC` (2 s) on game A and under 10% of that time was wrong.
+    Game B's row is the one to quote. The routing does not use the list yet.
 
 ## Layout
 
@@ -544,21 +548,59 @@ RunItBack's own plan is in its `docs/DEVELOPMENT.md`, "Labelling loop". The
 principle both repos follow: detection and models *propose*, a person
 *confirms*, and code *refuses* anything unconfirmed.
 
-| Step | Where | State on 2026-11-29 |
+| Step | Where | State on 2026-11-30 |
 |---|---|---|
 | Label editing in RunItBack's tool; `source: human` on what a person decides | RunItBack | Done |
 | Three new classes in the tool, training and inference | RunItBack | Done |
-| 14 classes here: class list, LLM answer format, save check | Here | Done (decision 17). Not measured |
+| 14 classes here: class list, LLM answer format, save check | Here | Done (decision 17). Measured on the two gold games (below) |
 | Gold-game guards | Both | Done (decision 19; RunItBack refuses gold files in training) |
-| Threshold chosen on one game, checked on another | Here | Built and unit-tested (decision 20). Not run on real gold games: none exists yet |
-| Relabel `XUkRx6CpL04` with the three new classes | RunItBack, owner approves the times | Not done |
-| Retrain: a 14-class model, trained on all of `XUkRx6CpL04` | RunItBack | Not done |
-| Hand-label game 1 of two gold videos, blind | Owner | Not done. Chosen: `g5T1i-l9rrY` and `QgVHJs1CWU0` |
-| **First unseen-video results** on the two gold games: draft both, choose the threshold on one, check it on the other | Here | Waits on the three rows above. A paid LLM run (about 200 calls a game), so it waits for the owner's approval |
-| Decide from those numbers: the threshold, whether "model and LLM agree -> accept" is safe enough, and whether drafts save enough time to build the rest | Owner | - |
+| Threshold chosen on one game, checked on another | Here | Done (decision 20), and run on the two gold games |
+| Relabel `XUkRx6CpL04` with the three new classes | RunItBack, owner approves the times | Done |
+| Retrain: a 14-class model | RunItBack | Done: one trained on games 1-2, one on all three. Neither is deployed |
+| Hand-label game 1 of two gold videos, blind | Owner | Done: `g5T1i-l9rrY` and `QgVHJs1CWU0` |
+| **First unseen-video results** on the two gold games: draft both, choose the threshold on one, check it on the other | Here | Done 2026-11-30 (results below). 526 LLM calls |
+| Decide from those numbers: the threshold, whether "model and LLM agree -> accept" is safe enough, and whether drafts save enough time to build the rest | Owner | Open |
 | Game bounds, the skeleton file, the review screen with spot checks | RunItBack | After the gold results |
 | Read game bounds from a skeleton; mark a random sample of accepted segments `spot_check` | Here | After the gold results |
 | Draft training videos, reviewed in RunItBack's tool | Both | Last |
+
+### Gold results (measured 2026-11-30)
+
+Game 1 of `g5T1i-l9rrY` (A) and of `QgVHJs1CWU0` (B), 2 frames per second,
+every 0.1 s of game time. Scene model `2026-11-29_14class-g3-midval-sqrt`
+(trained on `XUkRx6CpL04` games 1-2); LLM `gemini-4-hydrogen`, prompt
+`v2_9fc4f7cf`. The reports are in `output/eval/` (not committed).
+
+| Measure | A | B |
+|---|---|---|
+| Model only, all game time | 52.0% | 51.3% |
+| Model only, leaving out points within 0.1 s of a hand label's edge | 58.4% | 58.0% |
+| LLM only | 62.1% | 62.9% |
+| Segmentation ceiling | 76.5% | 77.9% |
+| Model and LLM agree: share of game time, share of it wrong | 46.6%, 25.2% | 53.6%, 24.3% |
+| Disagree: model right / LLM right / neither | 31.6 s / 50.3 s / 16.6 s | 30.5 s / 63.3 s / 37.7 s |
+
+- No threshold meets the 10% rule on either game, so nothing is accepted on
+  the model's word alone.
+- Agree-classes chosen on A: `non_gameplay`, `respawning`; on B they accept
+  9.2% of game time with 1.9% wrong. Chosen on B: those two, `one_on_ledge`
+  and `pre_game`; on A they accept 11.8% with 5.0% wrong.
+- The LLM never answered `game_end` (the 2 segments whose middle frame showed
+  the GAME! screen were both called gameplay). Not fixed, not re-measured.
+- The model over-predicts `pre_game`: 8.0 s against 0.1 s true on A, 30.0 s
+  against 3.6 s on B.
+- The all-games model (`2026-11-30_14class-all-games-sqrt`), model only:
+  49.8% on A and 40.7% on B, lower than the two-game model on both.
+- On game 3 of `XUkRx6CpL04`, against the relabelled ground truth, model
+  only: the two-game 14-class model scores 44.4%; `heldout_g3` scores 34.2%,
+  and its 0.40 threshold now accepts time that is 11.8% wrong.
+- The run made 526 calls: 1,394,952 input tokens and 988,685 output tokens
+  (from the run's printed output).
+
+Not decided, and not built: accepting agreement only on a measured class
+list; a `NEVER_AUTO_ACCEPT` list per model (the fixed one suits `heldout_g3`);
+a prompt fix for `game_end`; and whether `heldout_g3` keeps its 0.40
+threshold, which no longer meets the 10% rule against the relabelled game 3.
 
 Agreed with RunItBack for the later steps, not built here yet:
 - **Spot checks.** This pipeline marks a seeded random sample of accepted
@@ -567,7 +609,8 @@ Agreed with RunItBack for the later steps, not built here yet:
   means the class was wrong; a boundary-only fix is `"confirmed"`. The verdict
   is never guessed from `source`.
 - **Route on the LLM's answer, not the model's confidence**, if the gold
-  numbers support it. On game 3 the second model's confidence was a poor
+  numbers support it. They do not: the LLM alone scores 62.1% and 62.9% on
+  the gold games, so this is dropped for now. On game 3 the second model's confidence was a poor
   guide (at 0.40 it accepted 8 segments, 4.5 s, and 44.4% of that time was wrong).
 - **A community web labeller** is planned as a separate repo. It labels from
   nothing and does not use this pipeline.

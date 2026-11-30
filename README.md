@@ -10,8 +10,9 @@ It is built with [LangGraph](https://langchain-ai.github.io/langgraph/) (the
 workflow) and an [MCP](https://modelcontextprotocol.io/) server (the only
 access to the video, the model and the label files).
 
-**Status:** a working first demo, measured on one game of one video. The
-numbers below are small-sample results, not claims about other videos.
+**Status:** a working first demo, measured on one game of the training video
+and one game each of two unseen videos. The numbers below are small-sample
+results, not claims about other videos.
 
 ## The problem
 
@@ -51,7 +52,7 @@ the checks takes the same path as a disagreement.
 
 | Actor | Job | Never does |
 |---|---|---|
-| Small model (ONNX, 8 classes) | Labels 2 frames per second, with a confidence. Neighbouring frames with the same label become one segment | Decide alone on `respawning` or `one_on_ledge`, which it predicts about 5 times too often |
+| Small model (ONNX; 8 classes in the default model, 10 in the newest) | Labels 2 frames per second, with a confidence. Neighbouring frames with the same label become one segment | Decide alone on `respawning` or `one_on_ledge`, which it predicts about 5 times too often |
 | LLM (Gemini) | Looks at a segment's middle frame and says what kind of screen it is and, for gameplay, what each player is doing, with a one-line reason | Pick the class, decide where a segment goes, touch files |
 | Person | Settles disagreements in the terminal: takes the model's label, the LLM's, or types another | - |
 | Code | Turns the LLM's answer into a class with fixed rules (a whole-screen class first, then a ranking of the two player states), routes every segment, checks everything before a save | - |
@@ -101,9 +102,77 @@ code always runs.
 
 ## Results
 
-All results are from **game 3** of the labelled video, measured on 2026-11-24.
+There are two sets of results. The newest is from two videos the model has
+never seen. The older one, from the first demo, is kept below it.
+
+### On two unseen videos (measured 2026-11-30)
+
+Game 1 of two *gold* videos, `g5T1i-l9rrY` (184 s) and `QgVHJs1CWU0` (284 s).
+Each was hand-labelled frame by frame before any draft of it existed, and no
+model here trained on any part of either. The scene model is RunItBack's
+first 14-class model (`2026-11-29_14class-g3-midval-sqrt`), trained on games 1
+and 2 of the one labelled training video. It outputs 10 of the 14 classes. The
+LLM is `gemini-4-hydrogen`, shown the middle frame of every segment (526
+segments, 526 calls). Each draft is compared with the hand labels every 0.1 s.
+
+| Measure | `g5T1i-l9rrY` | `QgVHJs1CWU0` |
+|---|---|---|
+| Small model alone, all game time | 52.0% | 51.3% |
+| ...leaving out points within 0.1 s of a hand label's edge | 58.4% | 58.0% |
+| LLM's label used everywhere | 62.1% | 62.9% |
+| Best any labels could score on the model's segments | 76.5% | 77.9% |
+| Share of game time where model and LLM agree | 46.6% | 53.6% |
+| Share of that agreed time that is wrong | 25.2% | 24.3% |
+| LLM answers that failed the code checks | 0 of 208 | 0 of 318 |
+
+What this shows:
+
+- **The model's confidence cannot be used to accept anything.** The rule is
+  the lowest threshold with under 10% of accepted time wrong. No threshold
+  meets it on either game.
+- **"Both agree" is not safe as a whole**: a quarter of agreed time is wrong.
+  It fails on the common player states: `both_grounded` (28.0% and 32.6%
+  wrong), `one_airborne` (47.2%, 35.2%), `one_offstage` (19.2%, 25.2%) and
+  `both_airborne` (26.7%, 56.7%).
+- **It is safe for a few classes.** The classes were chosen on one game (at
+  least 2 s agreed, under 10% wrong) and checked on the other, both ways:
+
+  | Chosen on | Classes | Checked on the other game |
+  |---|---|---|
+  | `g5T1i-l9rrY` | `non_gameplay`, `respawning` | 9.2% of game time accepted, 1.9% of it wrong |
+  | `QgVHJs1CWU0` | `non_gameplay`, `one_on_ledge`, `pre_game`, `respawning` | 11.8% of game time accepted, 5.0% of it wrong |
+
+- **So about a tenth of a new game could be accepted without a person**, with
+  this model and this LLM. The pipeline does not use a class list yet: it
+  still accepts agreement on every class.
+- **The LLM never answered `game_end`.** It called the GAME! screen gameplay
+  on both videos (the 2 segments whose middle frame showed it). The small model finds that class well (93.5%
+  and 100% recall). The prompt has not been changed or re-measured.
+- **The LLM is better than the model at some classes and worse at others.**
+  `one_offstage` recall is 82% and 81% (model 52%, 62%). Its `respawning`
+  precision is 62% and 48% (model 80%, 80%).
+
+Read these with care:
+
+- **Two games, each about 3 to 5 minutes, one LLM run.** The per-class error
+  rates rest on little time: `respawning` agreement is 7.5 s and 6.5 s,
+  `pre_game` 3.5 s on one game and none on the other.
+- **`finishing_blow`, `one_knocked_down` and `both_on_ledge` are close to
+  untested.** The model cannot output them, and the games hold 1.1 s, 4.3 s
+  and 0 s of them.
+- **A second scene model was scored without the LLM** and did worse:
+  trained on all three games of the training video
+  (`2026-11-30_14class-all-games-sqrt`), it scored 49.8% and 40.7%. That is
+  one comparison on two games.
+- The run used 1,394,952 input tokens and 988,685 output tokens (which
+  includes the model's thinking), from the run's printed output.
+
+### On game 3 of the training video (the first demo, 2026-11-24)
+
+These are older results, with an older scene model (`heldout_g3`, 8 classes),
+the older LLM question and the labels as they were then.
 The small model was trained on games 1 and 2 only, so game 3 is the one game
-it has never seen. The evaluation refuses to score any other game of this video. Each draft
+of that video it has never seen. The evaluation refuses to score any other game of this video. Each draft
 is compared with the hand labels every 0.1 s of game time (2,091 points).
 
 **These results predate a label change.** On 2026-11-25 the GAME! screen at
@@ -119,12 +188,14 @@ so it still learned GAME! as `non_gameplay`.
 **They also predate the move to 14 classes** (2026-11-29). Three classes were
 added: `pre_game`, `game_end` and `finishing_blow`. The LLM is now asked a
 different question (which kind of screen, then the player states), and the
-hand labels for this video do not contain the three new classes yet. Nothing
+hand labels for this video did not contain the three new classes at the time. Nothing
 below was measured with the new question. The model-only numbers were re-run
-after the change and are the same, since the small model and the labels did
-not change.
+after the change and were the same. Game 3 has since been relabelled with
+the three new classes (2026-11-29). Against those labels the old model scores
+34.2%, and at threshold 0.40 it accepts 11 segments with 11.8% of the time
+wrong, which no longer meets the 10% rule.
 
-### The small model alone
+#### The small model alone
 
 | Measure | Value |
 |---|---|
@@ -140,7 +211,7 @@ Sampling 4 frames per second raises it to 88.2% (re-measured 2026-11-26 on the
 new labels; the earlier 4 fps report read 88.3% and was overwritten), with
 twice the segments.
 
-### With the LLM's second opinion
+#### With the LLM's second opinion
 
 Two Gemini models were shown the middle frame of all 218 segments.
 
@@ -161,13 +232,14 @@ What this shows:
 - **"Both agree" is a weak reason to accept.** A fifth of the agreed time is
   wrong. Agreement on `one_on_ledge` is wrong 61.7% of the time, and on
   `respawning` 40.9% (`gemini-4-hydrogen`). The LLM's answer says more than
-  its agreement with a weak model does, so the next version should route on
-  the LLM's answer and stop requiring agreement.
+  its agreement with a weak model does. At the time that suggested routing on
+  the LLM's answer alone. The two-video results above do not support it: the
+  LLM alone scores 62.1% and 62.9% there.
 - **Most segments still need a person**: 157 of 218, far more than a
   10-question cap. The rest of those are written as `needs_review`, carrying
   the LLM's label when it gave one and the model's otherwise.
 
-### Read these numbers with care
+#### Read the game-3 numbers with care
 
 - **35.7% is not comparable to the model's own test score of 39.2%.** That
   figure used 490 frames taken from inside each labelled segment, at least
@@ -176,9 +248,8 @@ What this shows:
 - **The threshold was chosen on game 3 and is reported on game 3**, because
   it is the only unseen game. The 5.4% error at that threshold is therefore
   optimistic, rests on 11 segments, and needs a second unseen video to confirm.
-  The evaluation can now choose a threshold on one game and report it on
-  another (`--choose-on`, `--check-on`); it has not been run that way yet,
-  because only one game can be scored.
+  On the two videos above the choice was made on one game and checked on
+  the other (`--choose-on`, `--check-on`); no threshold met the rule.
 - **Errors are counted by time**, so they include boundary error: 18.7% of
   game time cannot be right with these segments whatever label they get.
 - **The LLM results are from before two changes**: one sentence added to the
@@ -187,8 +258,8 @@ What this shows:
 - **The human step was run but not measured.** It pauses, takes answers,
   resumes and stops at the cap; how much a person's 10 answers improve a
   draft was not scored.
-- **One video, one game, 209 seconds.** Nothing here says how the pipeline
-  does on another stage, other characters or another video.
+- **One video, one game, 209 seconds.** For other videos, see the two-video
+  results above.
 
 ## Running it
 
@@ -201,12 +272,12 @@ model's word alone until a threshold is measured for it.
 
 ```
 uv sync
-uv run pytest                                  # 174 tests, no video or key needed
+uv run pytest                                  # 179 tests, no video or key needed
 export GEMINI_API_KEY=...                      # from your keychain, not a file
 uv run python -m labeler.run --game 3          # label a game; asks up to 10 questions
 uv run python -m labeler.run --game 3 --no-llm --max-questions 0   # model only, nothing asked
 uv run python -m labeler.evaluate --game 3 --llm                   # score against the hand labels
-uv run python -m labeler.evaluate --choose-on VIDEO_A:1 --check-on VIDEO_B:1   # threshold from one game, checked on another
+uv run python -m labeler.evaluate --choose-on VIDEO_A:1 --check-on VIDEO_B:1   # threshold and agree-classes from one game, checked on another
 ```
 
 A question looks like this:
@@ -255,16 +326,19 @@ file), and one game needs about 200.
   paused run is held in memory: quitting loses the answers given so far.
 - **The LLM sees one frame per segment**, so it cannot see a scene change
   inside a segment.
-- **The three newest classes are untested here.** `pre_game`, `game_end` and
+- **The three newest classes are barely tested.** `pre_game`, `game_end` and
   `finishing_blow` are defined partly by what comes before or after a frame,
-  and the LLM sees one frame. How well it tells them apart is not measured.
+  and the LLM sees one frame. On the two gold games it never answered
+  `game_end`; the games hold 3.7 s of `pre_game` and 1.1 s of `finishing_blow`.
 
 ## Next
 
-- **Measure on two gold videos**: one game of each, hand-labelled before any
-  draft exists. The threshold is chosen on one and checked on the other.
-- **Route on the LLM's answer**, as the results suggest, if the gold numbers
-  agree.
+- **Accept agreement only on the classes the gold videos support**, in place
+  of accepting it on every class. The list is measured; the routing does not
+  use it yet.
+- **Fix the LLM's question so it recognises the GAME! screen**, then re-measure.
+- **More hand-labelled training videos.** The small model has seen two games
+  of one video.
 - **A context agent for disagreements** (designed, not built): an LLM that
   chooses which nearby frames to look at before answering. Code would limit
   it to one tool, 4 frames and 2 seconds either side of the segment, and

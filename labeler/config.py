@@ -40,12 +40,16 @@ SAMPLE_FPS = 2
 # threshold whose auto-accepted time is under 10% wrong. At 0.40 the model alone
 # is trusted for 11 of 218 segments (15.0% of game time, 5.4% of it wrong); at
 # 0.35 the error is 12.7%. Chosen and measured on the same game, so optimistic.
+# Against game 3 as relabelled on 2026-11-29 the error at 0.40 is 11.8%, over the
+# rule's 10%. Whether this model keeps the threshold is not decided (PLAN.md).
 CONFIDENCE_THRESHOLD = 0.40
 
 # The rule for choosing a threshold: the lowest one in the sweep whose accepted
 # time is under this share wrong. `evaluate --choose-on A --check-on B` applies
 # it to game A and reports what it gives on game B.
 MAX_AUTO_ACCEPT_ERROR = 0.10
+# A class needs this much agreed time on a game before its agreement error counts as measured.
+MIN_AGREED_SEC = 2.0
 
 # A threshold holds only for the model it was measured on. A model that is not
 # listed here has no threshold, so nothing is accepted on its word alone.
