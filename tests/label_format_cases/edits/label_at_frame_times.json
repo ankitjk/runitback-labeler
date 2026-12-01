@@ -1,0 +1,31 @@
+{
+  "rule": "Times are kept to 4 decimals exactly (frame times at 60 fps).",
+  "before": [
+    {
+      "start_sec": 12.3667,
+      "end_sec": 14.0167,
+      "class": "both_grounded",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "label",
+    "start": 13.1,
+    "end": 14.0167,
+    "class": "one_airborne"
+  },
+  "after": [
+    {
+      "start_sec": 12.3667,
+      "end_sec": 13.1,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 13.1,
+      "end_sec": 14.0167,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ]
+}

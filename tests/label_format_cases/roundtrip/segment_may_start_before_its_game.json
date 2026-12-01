@@ -1,0 +1,23 @@
+{
+  "rule": "A segment may start up to 0.05s before its game's start_sec; it is kept as it is.",
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 3,
+        "stage": "unknown",
+        "start_sec": 437.1167,
+        "end_sec": 646.4167,
+        "labels": [
+          {
+            "start_sec": 437.0667,
+            "end_sec": 440.0,
+            "class": "pre_game",
+            "source": "human"
+          }
+        ]
+      }
+    ]
+  }
+}

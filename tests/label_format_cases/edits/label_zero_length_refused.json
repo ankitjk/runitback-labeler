@@ -1,0 +1,11 @@
+{
+  "rule": "An empty span is refused.",
+  "before": [],
+  "edit": {
+    "op": "label",
+    "start": 1.0,
+    "end": 1.0,
+    "class": "both_grounded"
+  },
+  "refused": true
+}

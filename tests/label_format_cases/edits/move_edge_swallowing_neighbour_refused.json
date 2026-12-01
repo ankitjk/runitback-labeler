@@ -1,0 +1,24 @@
+{
+  "rule": "An edge move that would leave the neighbour empty is refused.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 1.0,
+      "end_sec": 1.5,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "move_edge",
+    "at": 0.5,
+    "edge": "end",
+    "to": 1.5
+  },
+  "refused": true
+}

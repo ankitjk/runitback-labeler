@@ -1,0 +1,30 @@
+{
+  "rule": "Numbers are never re-rounded on load: a time with more than 4 decimals saves unchanged.",
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 204.0,
+        "end_sec": 437.1166666666667,
+        "labels": [
+          {
+            "start_sec": 204.0,
+            "end_sec": 437.1166666666667,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ]
+      },
+      {
+        "game_number": 2,
+        "stage": "unknown",
+        "start_sec": 437.1166666666667,
+        "end_sec": 646.4,
+        "labels": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "rule": "A class change joins a touching plain segment of the new class.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 1.0,
+      "end_sec": 2.0,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "set_class",
+    "at": 1.5,
+    "class": "both_grounded"
+  },
+  "after": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 2.0,
+      "class": "both_grounded",
+      "source": "human"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "rule": "Fields a tool does not use survive load and save at file, game and segment level.",
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 0.0,
+        "end_sec": 60.0,
+        "labels": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 5.0,
+            "class": "pre_game",
+            "source": "llm",
+            "needs_review": true,
+            "model_label": "pre_game",
+            "llm_label": "pre_game",
+            "llm_reason": "entrances",
+            "min_confidence": 0.91,
+            "spot_check": "confirmed"
+          }
+        ],
+        "status": "draft",
+        "bounds_confirmed": false,
+        "ends_with_game_screen": true,
+        "go_sec": 5.0,
+        "game_sec": 55.5,
+        "start_source": "go",
+        "end_source": "game",
+        "mode": "local",
+        "labelled_by": "some-handle",
+        "produced_by": {
+          "scene_model": {
+            "sha256": "378f8399",
+            "run": "2026-11-29_x"
+          },
+          "prompt": "v2"
+        }
+      }
+    ],
+    "format": 1,
+    "role": "training",
+    "fps": 60.0,
+    "duration_sec": 60.0,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "detection": {
+      "method": "go-game-hud-2",
+      "warnings": []
+    },
+    "some_future_field": {
+      "a": [
+        1,
+        2
+      ]
+    }
+  }
+}

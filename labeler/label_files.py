@@ -26,6 +26,17 @@ def _read(path, video_id: str) -> dict:
     # check that compares video ids afterwards would be comparing the wrong one.
     if not isinstance(data, dict) or data.get("video_id") != video_id:
         raise ValueError(f"the label file {path.name} is not a label file for {video_id!r}")
+    # The oldest files call a segment's class `scene_class`. Label format 1 says
+    # to read it and write `class`. Nothing else in the file is touched: unknown
+    # fields stay, and no number is rounded. If a segment has both keys,
+    # `class` wins, as in RunItBack's own reader.
+    games = data.get("games")
+    for game in games if isinstance(games, list) else []:
+        labels = game.get("labels") if isinstance(game, dict) else None
+        for label in labels if isinstance(labels, list) else []:
+            if isinstance(label, dict) and "scene_class" in label:
+                legacy = label.pop("scene_class")
+                label.setdefault("class", legacy)
     return data
 
 

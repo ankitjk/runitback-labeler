@@ -1,0 +1,16 @@
+{
+  "rule": "A cut must fall strictly inside the segment.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 2.0,
+      "class": "both_grounded",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "cut",
+    "at": 0.0
+  },
+  "refused": true
+}

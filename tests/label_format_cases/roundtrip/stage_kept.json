@@ -1,0 +1,16 @@
+{
+  "rule": "A game's stage (a schema group field) survives load and save.",
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "pokemon_stadium_2",
+        "start_sec": 0.0,
+        "end_sec": 30.0,
+        "labels": []
+      }
+    ]
+  }
+}

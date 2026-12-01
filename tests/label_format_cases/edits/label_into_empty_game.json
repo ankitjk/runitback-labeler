@@ -1,0 +1,18 @@
+{
+  "rule": "A new label on unlabelled time is one segment marked source human.",
+  "before": [],
+  "edit": {
+    "op": "label",
+    "start": 1.0,
+    "end": 2.0,
+    "class": "both_grounded"
+  },
+  "after": [
+    {
+      "start_sec": 1.0,
+      "end_sec": 2.0,
+      "class": "both_grounded",
+      "source": "human"
+    }
+  ]
+}

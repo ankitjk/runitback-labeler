@@ -1,0 +1,29 @@
+{
+  "rule": "Unlabelled time between segments stays unlabelled.",
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 0.0,
+        "end_sec": 10.0,
+        "labels": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 2.0,
+            "class": "both_grounded",
+            "source": "human"
+          },
+          {
+            "start_sec": 4.0,
+            "end_sec": 6.0,
+            "class": "one_airborne",
+            "source": "human"
+          }
+        ]
+      }
+    ]
+  }
+}
