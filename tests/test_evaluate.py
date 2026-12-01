@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from labeler import config
@@ -68,7 +70,23 @@ def test_sweep_with_nothing_accepted_has_no_error_rate():
     assert row["coverage"] == 0.0 and row["auto_accept_error"] is None
 
 
-def test_training_games_are_refused():
+@pytest.fixture
+def training_video(tmp_path, monkeypatch):
+    """A made-up label file for XUkRx6CpL04 in a temporary folder, so these tests need nothing from RunItBack."""
+    truth_dir, gold_dir = tmp_path / "raw_labels", tmp_path / "gold_labels"
+    truth_dir.mkdir()
+    gold_dir.mkdir()
+    monkeypatch.setattr(config, "GROUND_TRUTH_DIR", truth_dir)
+    monkeypatch.setattr(config, "GOLD_LABELS_DIR", gold_dir)
+    (truth_dir / "XUkRx6CpL04.json").write_text(json.dumps({
+        "video_id": "XUkRx6CpL04",
+        "games": [{"game_number": n, "start_sec": 10.0 * n, "end_sec": 10.0 * n + 10,
+                   "labels": [{"start_sec": 10.0 * n, "end_sec": 10.0 * n + 10, "class": "both_grounded"}]}
+                  for n in (1, 2, 3)],
+    }))
+
+
+def test_training_games_are_refused(training_video):
     with pytest.raises(ValueError, match="not an unseen game"):
         ev.load_truth("XUkRx6CpL04", 1)
     with pytest.raises(ValueError, match="not an unseen game"):
@@ -232,7 +250,7 @@ def test_a_folder_name_alone_earns_nothing(tmp_path):
     assert ev.unseen_games(model_folder(tmp_path, "heldout_g3")) == frozenset()
 
 
-def test_an_unknown_model_has_no_unseen_games_so_nothing_is_scored(tmp_path, monkeypatch):
+def test_an_unknown_model_has_no_unseen_games_so_nothing_is_scored(tmp_path, monkeypatch, training_video):
     model = model_folder(tmp_path, "mystery")
     assert ev.unseen_games(model) == frozenset()
     assert ev.unseen_games(tmp_path / "no_such_folder") == frozenset()
