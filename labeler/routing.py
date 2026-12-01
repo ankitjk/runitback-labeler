@@ -21,18 +21,13 @@ def llm_verdict(segment: dict) -> str:
 
 
 def after_llm(
-    segment: dict, questions_asked: int, max_questions: int, use_context_agent: bool,
-    agree_classes: frozenset[str],
+    segment: dict, questions_asked: int, max_questions: int, agree_classes: frozenset[str],
 ) -> str:
-    """Where a segment goes once the first LLM has answered: "accept", "context", "human" or "defer".
+    """Where a segment goes once the LLM has answered: "accept", "human" or "defer".
 
     Agreement is accepted only on `agree_classes`, the classes on which it was
     measured to be safe for this model. Agreement on any other class goes to the person.
     """
-    to_human = "human" if questions_asked < max_questions else "defer"
-    verdict = llm_verdict(segment)
-    if verdict == "agree" and segment["model_label"] in agree_classes:
+    if llm_verdict(segment) == "agree" and segment["model_label"] in agree_classes:
         return "accept"
-    if verdict == "disagree" and use_context_agent:
-        return "context"
-    return to_human
+    return "human" if questions_asked < max_questions else "defer"

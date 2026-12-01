@@ -1,11 +1,13 @@
 """The scene classes and the rule that turns what a frame shows into one class.
 
-The rule is the one in CLASSES.md ("How a frame is classified" and the order
+The rule is the one in RunItBack's class definitions, copied to
+runitback_shared/SCENE_CLASSES.md ("How a frame is classified" and the order
 of checks under "Whole-screen classes"). It lives in code so it is applied the
 same way every time and can be tested.
 """
 
-# The same 14 classes, in the same order, as RunItBack's label tool.
+# The same 14 classes, in the same order, as RunItBack's class schema
+# (runitback_shared/schema.json). A test fails if the two differ.
 CLASSES = (
     "non_gameplay",
     "both_grounded",

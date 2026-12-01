@@ -1,0 +1,102 @@
+{
+  "rule": "A gold game counts when at most 2.0s of it is unlabelled: game 1 (2.0s, a segment starting 0.05s early) and game 4 (1s + 1s gaps) count, game 2 (2.5s) and the empty game 3 do not, and none is refused.",
+  "import_as": "gold",
+  "file_name": "abcDEF12345.json",
+  "video": {
+    "fps": 60.0,
+    "duration_sec": 120.0,
+    "resolution": [
+      1920,
+      1080
+    ]
+  },
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": "abcDEF12345.mp4",
+    "format": 1,
+    "fps": 60.0,
+    "duration_sec": 120.0,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 0.0,
+        "end_sec": 30.0,
+        "labels": [
+          {
+            "start_sec": -0.05,
+            "end_sec": 10.0,
+            "class": "pre_game",
+            "source": "human"
+          },
+          {
+            "start_sec": 10.0,
+            "end_sec": 28.0,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ],
+        "mode": "local"
+      },
+      {
+        "game_number": 2,
+        "stage": "unknown",
+        "start_sec": 30.0,
+        "end_sec": 60.0,
+        "labels": [
+          {
+            "start_sec": 30.0,
+            "end_sec": 40.0,
+            "class": "pre_game",
+            "source": "human"
+          },
+          {
+            "start_sec": 40.0,
+            "end_sec": 57.5,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ],
+        "mode": "local"
+      },
+      {
+        "game_number": 3,
+        "stage": "unknown",
+        "start_sec": 60.0,
+        "end_sec": 90.0,
+        "labels": [],
+        "mode": "local"
+      },
+      {
+        "game_number": 4,
+        "stage": "unknown",
+        "start_sec": 90.0,
+        "end_sec": 120.0,
+        "labels": [
+          {
+            "start_sec": 90.0,
+            "end_sec": 100.0,
+            "class": "pre_game",
+            "source": "human"
+          },
+          {
+            "start_sec": 101.0,
+            "end_sec": 119.0,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ],
+        "mode": "local"
+      }
+    ]
+  },
+  "refused": [],
+  "gold_games_counted": [
+    1,
+    4
+  ]
+}

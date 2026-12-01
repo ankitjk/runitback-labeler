@@ -15,7 +15,7 @@ def test_there_are_14_classes():
 @pytest.mark.parametrize(
     "state_a, state_b, expected",
     [
-        # The worked examples in CLASSES.md
+        # The worked examples in the class definitions (runitback_shared/SCENE_CLASSES.md)
         ("offstage", "on_ledge", "one_offstage"),
         ("offstage", "airborne", "one_offstage"),
         ("offstage", "offstage", "both_offstage"),

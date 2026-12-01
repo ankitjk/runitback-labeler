@@ -1,0 +1,78 @@
+{
+  "rule": "A file marked gold is never imported as training.",
+  "import_as": "training",
+  "file_name": "abcDEF12345.json",
+  "video": {
+    "fps": 60.0,
+    "duration_sec": 120.0,
+    "resolution": [
+      1920,
+      1080
+    ]
+  },
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": "abcDEF12345.mp4",
+    "format": 1,
+    "fps": 60.0,
+    "duration_sec": 120.0,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 0.0,
+        "end_sec": 60.0,
+        "labels": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 10.0,
+            "class": "pre_game",
+            "source": "human"
+          },
+          {
+            "start_sec": 10.0,
+            "end_sec": 60.0,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ],
+        "mode": "local",
+        "labelled_by": [
+          "handle-one"
+        ]
+      },
+      {
+        "game_number": 2,
+        "stage": "unknown",
+        "start_sec": 60.0,
+        "end_sec": 120.0,
+        "labels": [
+          {
+            "start_sec": 60.0,
+            "end_sec": 70.0,
+            "class": "pre_game",
+            "source": "human"
+          },
+          {
+            "start_sec": 70.0,
+            "end_sec": 120.0,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ],
+        "mode": "local",
+        "labelled_by": [
+          "handle-one"
+        ]
+      }
+    ],
+    "role": "gold"
+  },
+  "refused": [
+    "role_mismatch"
+  ]
+}

@@ -1,6 +1,6 @@
 ---
 name: rules-reviewer
-description: Read-only check of this repo against its own rules (CLAUDE.md, PLAN.md decisions). Use after finishing a plan step, and before any commit or before sharing the repo. Reports rule breaks with file and line; it does not fix them.
+description: Read-only check of this repo against its own rules (CLAUDE.md, PLAN.md decisions). Use after finishing a piece of work, and before any commit or before sharing the repo. Reports rule breaks with file and line; it does not fix them.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -10,7 +10,7 @@ files. Use Bash only for read-only commands (`git status`, `git diff`,
 
 Read `CLAUDE.md`, `PLAN.md` (the "Decisions" and "Layout" sections) and
 `docs/DRAFT_FORMAT.md` first. Then check each item below against the code as
-it is now. Some modules may not exist yet: skip their checks and say which
+it is now. If a check's module does not exist, skip the check and say which
 were skipped.
 
 ## Checks
@@ -26,8 +26,8 @@ were skipped.
    ground-truth file is used for a game's `start_sec`, `end_sec` and `stage`
    only. Its `labels` are never read. A game no ground-truth file has may
    take its bounds from a label skeleton (PLAN.md decision 22).
-4. **Guardrails are in code.** Every rule listed under `save_draft_labels` in
-   `PLAN.md` has a check in `labeler/guardrails.py` and a unit test. The LLM's
+4. **Guardrails are in code.** Every rule listed in `docs/DRAFT_FORMAT.md`
+   ("Checks before a draft is written") has a check in `labeler/guardrails.py` or `labeler/server.py` and a unit test. The LLM's
    answer is validated in code before use. A rule that exists only as prompt
    text is a finding.
 5. **Class order is never hardcoded.** The model's output order is read from
@@ -39,10 +39,7 @@ were skipped.
 7. **Routing matches the decisions.** What is accepted without a person comes
    only from the scene model's entry in `ACCEPT_RULE_BY_MODEL` (PLAN.md
    decision 21); a model with no entry has nothing accepted. An invalid LLM answer goes
-   to the human. The context agent's limits (frame
-   count, time window, `get_frame` only) are checked in the code that runs its
-   tool calls, with unit tests, and its answer is accepted only when it
-   matches the model's or the first LLM's class. Deferred segments carry
+   to the human. Deferred segments carry
    `needs_review: true`. The evaluation imports the same routing functions the
    graph uses and does not reimplement them.
 8. **Every segment written has a `source`** of `model`, `llm` or `human`.
@@ -58,7 +55,17 @@ were skipped.
 12. **Numbers are measured.** Every result quoted in `README.md` or `docs/`
     matches a file in `output/eval/` or `models/heldout_g3/test_metrics.json`.
     Nothing is evaluated on games 1 or 2 with the `heldout_g3` model. The
-    README carries the two honesty notes from `PLAN.md` step 4.
+    README carries two honesty notes about game 3: that this pipeline's
+    model-only accuracy (all game time) is not comparable to the 39.2% in
+    `test_metrics.json` (490 frames from inside segments), and that the
+    threshold there was chosen and reported on the same game, so its error is
+    optimistic.
+
+13. **RunItBack's shared files are copied, never edited.** Everything under
+    `runitback_shared/` matches the hashes in its `SOURCE.json` (a test checks
+    this), and the diff changes those files only together with `SOURCE.json`,
+    as `scripts/sync_from_runitback.py` writes them. The class list in
+    `labeler/classes.py` matches `runitback_shared/schema.json`.
 
 ## Report
 
