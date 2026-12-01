@@ -196,6 +196,39 @@ action (which frame to look at) in a loop. Everything around it is fixed.
     `2026-11-29_14class-g3-midval-sqrt` has no threshold and accepts agreement
     on `non_gameplay` and `respawning`. `heldout_g3` has no record: its 0.40
     threshold was removed, being 11.8% wrong against the relabelled game 3.
+22. **A game's bounds come from the hand-label file, or else from a label
+    skeleton** (built 2026-11-30; the format was agreed with RunItBack). A
+    skeleton is RunItBack's list of a video's games as its detection found
+    them, with no labels (`data/scene_classifier/skeletons/<video_id>.json`).
+    It lets the pipeline draft a video nobody has labelled. The rules, all in
+    code (`label_files.resolve_game`, called by the server's `game_bounds()`):
+    - The hand-label file's bounds win for every game it has. The skeleton
+      supplies bounds only for a game no label file has.
+    - A video whose skeleton and label file give different roles (training,
+      gold) is refused outright.
+    - A game of a video marked gold is never drafted from skeleton bounds.
+      It must be in the hand-label file and labelled first (decision 19 still
+      applies). Limit: for a video with no label file, the skeleton's `role`
+      is the only mark, and it is typed by whoever made the skeleton. A gold
+      video given a skeleton that says `training`, before its label file
+      exists, would be drafted. Code here cannot catch that.
+    - A skeleton game is cut back where its edge runs into a game the label
+      file has. It is refused if one lies inside the other, or if the
+      skeleton game is no longer an empty game with status `skeleton`.
+    - A draft made from a skeleton is marked `status: draft` and keeps the
+      skeleton's other fields. `bounds_confirmed` is true only if the
+      skeleton says true and no edge was cut; otherwise false. Only
+      RunItBack's labelling tool confirms bounds or calls a game labelled.
+    - The skeleton's detection warnings are returned, printed and kept in the
+      draft. They never block a draft.
+    RunItBack's tool that writes skeletons was in its pull request #24, not
+    yet merged, when this was built. Tried on its three skeletons that day:
+    `XUkRx6CpL04` games 1-3 and `QgVHJs1CWU0` game 1 took the hand-label
+    bounds; `QgVHJs1CWU0` games 2 and 3 were refused (gold, not labelled);
+    and every game of `g5T1i-l9rrY` was refused, because its skeleton said
+    `training` while its hand labels are gold. RunItBack remade that
+    skeleton as gold the same day; after that its game 1 took the hand-label
+    bounds and its games 2 and 3 were refused as unlabelled gold games.
 
 ## Layout
 
@@ -206,7 +239,7 @@ labeler/
   classes.py     the 14 classes, the 6 player states, the ranking -> class   (pure)
   guardrails.py  validate_segments(): every check before a save            (pure)
   routing.py     after_predict(), after_llm(), after_context()             (pure)
-  label_files.py finds a video's hand-label file and its role (training or gold)
+  label_files.py finds a video's hand-label file, its skeleton, and its role (training or gold)
   inference.py   preprocessing + ONNX + class_mapping.json   (server only)
   server.py      the MCP server: 3 tools
   mcp_client.py  opens the server, wraps the 3 tool calls
@@ -220,8 +253,8 @@ docs/            CONCEPTS.md, DRAFT_FORMAT.md
 output/          drafts, review frames, caches, evaluation results (gitignored)
 ```
 
-Only `server.py` and `inference.py` may open the video, the model or the
-hand-label files (found through `label_files.py`). The one exception is
+Only `server.py` and `inference.py` may open the video, the model, the
+hand-label files or the skeletons (found through `label_files.py`). The one exception is
 `evaluate.py`, which reads the human labels of a game to score the draft; it
 is not part of the pipeline.
 
@@ -432,6 +465,9 @@ on 2026-11-26 against the new labels: 36.9% accuracy, ceiling 81.3% at 2 fps
 and 88.2% at 4 fps; `respawning` precision 28.6% (was 20.6%); 37.5% at the
 sampled frames (was 36.3%); at threshold 0.40 still 11 segments accepted, 5.4%
 wrong.
+**Also history since 2026-11-30:** step 2's text says a game's bounds and
+`game_number` come from the ground-truth file. Decision 22 added the label
+skeleton as a second source.
 **Also stale since 2026-11-30:** every "accepted" figure in this section was
 measured under the accept rule of the time (threshold 0.40, `respawning` and
 `one_on_ledge` never accepted on the model's word, agreement accepted on every
@@ -547,9 +583,9 @@ What this says:
 ## Out of scope for the first demo (these are "next")
 - A full audit log (beyond `source` per segment)
 - **Running on videos with no hand labels** (the real use):
-  - if a video has no ground-truth file, treat the whole video as one game
-    with stage `unknown`; the human marks the real game boundaries in the GUI
-    afterwards (RunItBack's training split needs them)
+  - game bounds for a video with no ground-truth file: built 2026-11-30 from
+    RunItBack's label skeleton (decision 22), which replaced the earlier idea
+    of treating the whole video as one game
   - an optional start and end time, to run on a short stretch and limit LLM cost
   - a demo run on a few minutes of a second video, with no accuracy claimed
   - a routine for hand-checking a sample of each new draft, since a new
@@ -581,7 +617,8 @@ principle both repos follow: detection and models *propose*, a person
 | **First unseen-video results** on the two gold games: draft both, choose the threshold on one, check it on the other | Here | Done 2026-11-30 (results below). 526 LLM calls |
 | Decide from those numbers: the threshold, whether "model and LLM agree -> accept" is safe enough, and whether drafts save enough time to build the rest | Owner | Threshold and agreement decided (decision 21). The last is open |
 | Game bounds, the skeleton file, the review screen with spot checks | RunItBack | After the gold results |
-| Read game bounds from a skeleton; mark a random sample of accepted segments `spot_check` | Here | After the gold results |
+| Read game bounds from a skeleton | Here | Built 2026-11-30 (decision 22). Tried on RunItBack's three skeletons (one was refused for a role mismatch until RunItBack remade it, see decision 22); no draft of a new video has been made or reviewed yet |
+| Mark a random sample of accepted segments `spot_check` | Here | Not built |
 | Draft training videos, reviewed in RunItBack's tool | Both | Last |
 
 ### Gold results (measured 2026-11-30)
@@ -610,7 +647,29 @@ every 0.1 s of game time. Scene model `2026-11-29_14class-g3-midval-sqrt`
 - The model over-predicts `pre_game`: 8.0 s against 0.1 s true on A, 30.0 s
   against 3.6 s on B.
 - The all-games model (`2026-11-30_14class-all-games-sqrt`), model only:
-  49.8% on A and 40.7% on B, lower than the two-game model on both.
+  49.8% on A and 40.7% on B, lower than the two-game model on both. Seeded
+  retrains (scored later on 2026-11-30, model only, same method) showed that
+  gap is within seed noise:
+
+  | Run | A, all time | A, away from edges | B, all time | B, away from edges |
+  |---|---|---|---|---|
+  | two-game recipe, unseeded (the labeller's model) | 52.0% | 58.4% | 51.3% | 58.0% |
+  | two-game recipe, seed 1 (`dbb74a78`) | 51.4% | 55.7% | 51.7% | 54.9% |
+  | two-game recipe, seed 2 (`fdde8c59`) | 49.1% | 54.0% | 47.0% | 50.3% |
+  | all-games recipe, unseeded | 49.8% | 56.5% | 40.7% | 44.8% |
+  | all-games recipe, seed 1 (`d228e9fb`) | 50.2% | 54.9% | 54.9% | 60.4% |
+  | all-games recipe, seed 2 (`6fad84a3`) | 51.3% | 56.1% | 48.6% | 52.1% |
+
+  The same all-games recipe ranges over 14 points on B. The two recipes
+  cannot be ranked from these runs, and game-3 test accuracy (37.1%, 43.6%
+  and 55.0% for the three two-game runs, as RunItBack reported) does not
+  track the gold score. Recall was steady in all six runs for
+  `non_gameplay` (86-99%) and `respawning` (67-72%). Precision was less
+  steady: 83-100% for `non_gameplay` and 53-97% for `respawning`.
+  `one_on_ledge` recall ranged from 4% to 71%. In the four seeded runs,
+  `game_end` recall fell to 48% / 41% in one against 94% / 100% in the
+  other three. No
+  accept rule was changed from these numbers.
 - On game 3 of `XUkRx6CpL04`, against the relabelled ground truth, model
   only: the two-game 14-class model scores 44.4%; `heldout_g3` scores 34.2%,
   and its 0.40 threshold now accepts time that is 11.8% wrong.

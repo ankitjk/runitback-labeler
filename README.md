@@ -96,8 +96,16 @@ code always runs.
   that training refuses it, and the evaluation scores a model on a gold game
   only if the model's training record shows no game of that video.
 - **Hand labels are read-only.** Drafts go to `output/`, never over the
-  ground-truth files. The prediction tool reads a game's start, end and stage
-  from the hand-label file and never returns its labels.
+  ground-truth files. The prediction tool takes only a game's start, end and
+  stage from the hand-label file and never returns its labels.
+- **Detected game times are never treated as confirmed.** For a video nobody
+  has labelled, the game's start and end come from a *label skeleton*, a
+  list of games that RunItBack's detection proposes. The hand-label file's
+  times win for any game it has, a video marked gold is never drafted from
+  detected times, and a draft made this way says its bounds are not confirmed
+  unless a person confirmed them in RunItBack's tool and no edge was moved
+  since. One gap: for a video with no hand-label file at all, the skeleton's
+  own "training" or "gold" mark is all the code has, and a person types it.
 - **The API key stays out of the repo and out of the server.** It is read from
   an environment variable by the workflow only; the server process is started
   without it.
@@ -169,10 +177,16 @@ Read these with care:
 - **`finishing_blow`, `one_knocked_down` and `both_on_ledge` are close to
   untested.** The model cannot output them, and the games hold 1.1 s, 4.3 s
   and 0 s of them.
-- **A second scene model was scored without the LLM** and did worse:
+- **Retraining the same recipe gives a different score, so small
+  differences between models mean nothing yet.** A second scene model,
   trained on all three games of the training video
-  (`2026-11-30_14class-all-games-sqrt`), it scored 49.8% and 40.7%. That is
-  one comparison on two games.
+  (`2026-11-30_14class-all-games-sqrt`), scored 49.8% and 40.7% without the
+  LLM, which looked worse. RunItBack then retrained both recipes twice more,
+  changing only the random seed. Over three runs each, the two-game recipe
+  scored 49.1-52.0% on the first game and 47.0-51.7% on the second; the
+  all-games recipe scored 49.8-51.3% and 40.7-54.9%. The ranges overlap, so
+  these runs cannot say which recipe is better. The pipeline's results above
+  are for one of those runs.
 - The run used 1,394,952 input tokens and 988,685 output tokens (which
   includes the model's thinking), from the run's printed output.
 
@@ -288,7 +302,7 @@ with `needs_review: true`.
 
 ```
 uv sync
-uv run pytest                                  # 184 tests, no video or key needed
+uv run pytest                                  # 201 tests, no video or key needed
 export GEMINI_API_KEY=...                      # from your keychain, not a file
 uv run python -m labeler.run --game 3          # label a game; asks up to 10 questions
 uv run python -m labeler.run --game 3 --no-llm --max-questions 0   # model only, nothing asked
@@ -326,9 +340,11 @@ file), and one game needs about 200.
 
 ## Limits
 
-- **It only runs on a video that already has a hand-label file**, because
-  each game's start and end times are read from it. Running on a new video is
-  not built.
+- **No new video has been drafted yet.** Until 2026-11-30 the pipeline ran
+  only on a video with a hand-label file, which is where each game's start
+  and end came from. It can now take them from a label skeleton instead, but
+  that has been tried only on a copy of the already-labelled video, and
+  nobody has reviewed such a draft.
 - **RunItBack's labelling tool can correct a draft, but has no review screen
   yet.** It keeps the draft's extra fields and marks what a person decides as
   `source: human`. It shows `needs_review` segments hatched, but it cannot
@@ -356,8 +372,10 @@ file), and one game needs about 200.
   chooses which nearby frames to look at before answering. Code would limit
   it to one tool, 4 frames and 2 seconds either side of the segment, and
   accept its answer only when it matches the model or the first LLM.
-- **Unlabelled videos**, which is the real use: treat a video with no label
-  file as one game and let the person mark the game boundaries afterwards.
+- **Draft an unlabelled video and time the review**, which is the real use.
+  The pipeline can now take a game's start and end from a label skeleton
+  (built 2026-11-30), but no new video has been drafted and reviewed yet, so
+  whether a draft saves a person time is not measured.
 - **Load an existing draft**, so a run reuses answers already given.
 - **A review screen in RunItBack's labelling tool**, for going through the
   segments that need a person (what is missing is listed in

@@ -67,7 +67,9 @@ segment:
 | `context_label`, `context_reason`, `context_frames` | The context agent's class, its reason, and the times of the frames it chose to look at. Present only if it was asked |
 
 `stage`, and the game's `start_sec` and `end_sec`, are copied from the
-ground-truth file's entry for that game.
+ground-truth file's entry for that game. If no hand-label file has the game,
+they come from the video's label skeleton (see "A draft made from a skeleton"
+below).
 
 Each game also carries `produced_by`, which records what made the draft:
 
@@ -85,6 +87,49 @@ of the file. A gold video is test data only, so its draft exists to be scored
 against the hand labels, never to be reviewed and trained on. RunItBack's
 training refuses any file marked gold, so the mark protects the draft even if
 it is copied into a label folder by mistake.
+
+## A draft made from a skeleton
+
+A *label skeleton* is a file RunItBack writes for a video before anyone labels
+it (`data/scene_classifier/skeletons/<video_id>.json`, made by its
+`tools/make_label_skeleton.py`). It has the label-file format with empty
+`labels`: the games its detection found, with proposed start and end times.
+
+The pipeline uses a skeleton only for a game that no hand-label file has. The
+draft then also carries:
+
+| Where | Field | Meaning |
+|---|---|---|
+| Game | `status` | `draft`. The skeleton says `skeleton`; only RunItBack's labelling tool sets `labelled` |
+| Game | `bounds_confirmed` | `true` only if the skeleton says `true` (set there by the labelling tool) and this pipeline did not move an edge. Otherwise `false` |
+| Game | `ends_with_game_screen`, `go_sec`, `game_sec`, `start_source`, `end_source` | Copied from the skeleton: what the detection saw |
+| Game | `bounds_cut_to_hand_labels` | `true` if the skeleton's game ran into a game the hand-label file has, and was cut back to that game's edge. Absent otherwise. Added by this pipeline |
+| File | `format`, `role`, `fps`, `duration_sec`, `resolution`, `detection` | Copied from the skeleton. `detection.warnings` are also printed at the end of a run |
+
+Any other field the skeleton has, on the game or the file, is copied too.
+Only the drafted game is written, as in every draft.
+
+Refused, in code (`resolve_game` in `labeler/label_files.py`):
+
+- a video whose skeleton and hand-label file give different roles
+- a gold video's game that is only in the skeleton (a gold game is labelled by hand first)
+- a skeleton game that lies wholly inside a game the hand-label file has, or has one wholly inside it
+- a skeleton game that already has labels, or whose `status` is not `skeleton`
+- a skeleton that names another video, has a format other than 1, or has no role
+
+For a video with no hand-label file, the skeleton's `role` is the only thing
+that says whether the video is gold, and a person types it when making the
+skeleton. The code cannot check it.
+
+Checked on 2026-11-30 against the three skeletons RunItBack had made:
+`XUkRx6CpL04` (all three games) and `QgVHJs1CWU0` game 1 took the hand-label
+bounds, `QgVHJs1CWU0` games 2 and 3 were refused as unlabelled gold games, and
+`g5T1i-l9rrY` was refused whole because its skeleton said `training` and its
+hand labels are gold (RunItBack remade it as gold that day, after which it
+behaved like `QgVHJs1CWU0`). Also checked by one model-only run on a temporary copy in which `XUkRx6CpL04` had a skeleton
+and no label file. RunItBack's skeleton tool was in its pull request #24, not
+merged yet. No draft of a new video has been made this way, and opening such a
+draft in the GUI has not been tried.
 
 ## Checks before a draft is written
 
