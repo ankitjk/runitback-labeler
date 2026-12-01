@@ -18,7 +18,7 @@ results, not claims about other videos.
 
 [RunItBack](https://github.com/ankitjk/RunItBack), a separate project, classifies each moment of a match into
 one of 14 scenes (`both_grounded`, `one_offstage`, `respawning` and so on;
-definitions in [CLASSES.md](CLASSES.md)). Its bottleneck is labelled data:
+definitions in [runitback_shared/SCENE_CLASSES.md](runitback_shared/SCENE_CLASSES.md)). Its bottleneck is labelled data:
 
 - Only one video is labelled: 3 games, about 1,580 frames.
 - On a game it has never seen, its scene model scores **48.3%** (measured in
@@ -327,7 +327,8 @@ The draft is written to `output/<video>_g<game>_draft.json` in RunItBack's
 label format, with the extra fields described in
 [docs/DRAFT_FORMAT.md](docs/DRAFT_FORMAT.md). LLM answers are cached, so a
 rerun asks nothing twice. The cache is keyed by the prompt, and the prompt is
-built from `CLASSES.md`: after a change to the definitions, the next run asks
+built from RunItBack's class definitions (copied to
+`runitback_shared/SCENE_CLASSES.md`): after a change to the definitions, the next run asks
 about every segment again, and the evaluation writes a new report beside the
 old one (the report's file name carries an id for the prompt).
 `gemini-4-hydrogen` needs a paid Google tier: the free tier allowed 20
@@ -336,8 +337,8 @@ file), and one game needs about 200.
 
 | Read this | For |
 |---|---|
-| [PLAN.md](PLAN.md) | Build steps, settled decisions, full results |
-| [CLASSES.md](CLASSES.md) | The 14 classes and the ranking |
+| [PLAN.md](PLAN.md) | Settled decisions, module layout, what is not built |
+| [CLASSES.md](CLASSES.md) | Where the 14 class definitions are (an exact copy of RunItBack's) and this pipeline's notes on them |
 | [docs/DRAFT_FORMAT.md](docs/DRAFT_FORMAT.md) | The draft's fields and what the labelling tool can do with it |
 | [docs/CONCEPTS.md](docs/CONCEPTS.md) | LangGraph, MCP and evaluation terms in plain words |
 
@@ -371,10 +372,11 @@ file), and one game needs about 200.
 - **Fix the LLM's question so it recognises the GAME! screen**, then re-measure.
 - **More hand-labelled training videos.** The small model has seen two games
   of one video.
-- **A context agent for disagreements** (designed, not built): an LLM that
-  chooses which nearby frames to look at before answering. Code would limit
-  it to one tool, 4 frames and 2 seconds either side of the segment, and
-  accept its answer only when it matches the model or the first LLM.
+- **A context agent for disagreements** (designed, never built; its unused
+  settings were removed on 2026-12-01): an LLM that chooses which nearby
+  frames to look at before answering. Code would limit it to one tool,
+  4 frames and 2 seconds either side of the segment, and accept its answer
+  only when it matches the model or the first LLM.
 - **Draft an unlabelled video and time the review**, which is the real use.
   The pipeline can now take a game's start and end from a label skeleton
   (built 2026-11-30), but no new video has been drafted and reviewed yet, so

@@ -53,18 +53,17 @@ segment:
 | Field | Meaning |
 |---|---|
 | `start_sec`, `end_sec` | The segment's time range, in seconds from the start of the video |
-| `class` | One of the 14 scene classes in `CLASSES.md` |
+| `class` | One of the 14 scene classes (`CLASSES.md` points to the definitions) |
 
 ### Fields this pipeline adds
 
 | Field | Meaning |
 |---|---|
-| `source` | Who decided `class`: `model` (alone, agreeing with the first LLM on a class recorded as safe for that model, or a deferred segment left with the model's label), `llm` (the context agent settled a disagreement, or a deferred segment given the LLM's label) or `human`. Always present |
+| `source` | Who decided `class`: `model` (alone, agreeing with the first LLM on a class recorded as safe for that model, or a deferred segment left with the model's label), `llm` (a deferred segment given the LLM's label) or `human`. Always present |
 | `needs_review` | `true` if the segment was bound for the human but the question cap was reached, or the person skipped the question. Absent otherwise |
 | `model_label` | The small model's label |
 | `mean_confidence`, `min_confidence` | The model's average and lowest confidence over the segment's frames |
 | `llm_label`, `llm_reason` | The first LLM's class and its one-line reason. Present only if it was asked |
-| `context_label`, `context_reason`, `context_frames` | The context agent's class, its reason, and the times of the frames it chose to look at. Present only if it was asked |
 
 `stage`, and the game's `start_sec` and `end_sec`, are copied from the
 ground-truth file's entry for that game. If no hand-label file has the game,
@@ -145,6 +144,10 @@ fails, nothing is written and the error names the segment and the rule.
 - the LLM's name and prompt id, if given, are plain names (letters, digits, `.`, `_`, `-`)
 - the scene model's file exists, so `produced_by` can be filled in
 - for a gold video, the game's hand labels already cover it from start to end, with at most 2 s unlabelled (a gold game is labelled before any draft of it is made)
+
+Every broken rule is listed in the result, not only the first. The file is
+written to a temporary name and then renamed, so a crash cannot leave half a
+file.
 
 ## Opening a draft in the GUI
 

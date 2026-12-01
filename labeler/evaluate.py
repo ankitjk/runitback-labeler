@@ -279,7 +279,7 @@ def sweep_with_llm(points: list[dict], segments: list[dict], thresholds: list[fl
         for i, s in enumerate(segments):
             if routing.after_predict(s, threshold, rule.never_alone) == "accept":
                 model_alone.add(i)
-            elif routing.after_llm(s, 0, config.MAX_QUESTIONS, config.USE_CONTEXT_AGENT, rule.agree_classes) == "accept":
+            elif routing.after_llm(s, 0, config.MAX_QUESTIONS, rule.agree_classes) == "accept":
                 agreed.add(i)
         accepted_points = [p for p in points if p["segment"] in model_alone | agreed]
         result = _time_and_error(accepted_points)

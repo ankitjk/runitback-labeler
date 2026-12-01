@@ -56,7 +56,7 @@ def test_a_long_reason_is_cut():
     assert len(check_answer(answer(reason="x" * 5000))["llm_reason"]) == MAX_REASON_CHARS
 
 
-def test_the_prompt_takes_its_definitions_from_classes_md():
+def test_the_prompt_takes_its_definitions_from_the_definitions_file():
     classes_md = ("# T\n\n## Terms\n\nTERMS TEXT\n\n## Classes\n\nCLASS TEXT\n\n"
                   "## Whole-screen classes (added 2026-11-26)\n\nSCREEN TEXT\n\n## For this labeller\n\nPRIVATE\n")
     prompt = build_prompt(classes_md)
@@ -66,7 +66,7 @@ def test_the_prompt_takes_its_definitions_from_classes_md():
     assert "finishing_blow" in prompt and "gameplay" in prompt  # so do the screen names
 
 
-def test_the_real_classes_md_has_the_sections_the_prompt_needs():
+def test_the_real_definitions_file_has_the_sections_the_prompt_needs():
     prompt = build_prompt()
     assert "Offstage" in prompt
     for definition in ("**pre_game**", "**game_end**", "**finishing_blow**", "**respawning**"):

@@ -2,8 +2,8 @@
 
 RunItBack fixes the format as data files, and each tool that reads or writes
 label files runs them with a runner of its own. The cases here are a copy made
-by scripts/sync_label_format.py; RunItBack's label_format/README.md says how a
-runner works.
+by scripts/sync_from_runitback.py (runitback_shared/cases); RunItBack's
+label_format/README.md says how a runner works.
 
 What is run:
 - cases/roundtrip: each file is read with this repo's label-file reader
@@ -14,9 +14,15 @@ What is run:
   field it does not know. The check is that segments come back from the draft
   exactly as given, or nothing is written; never a field dropped quietly.
 
-What is not run: cases/edits. Nothing in this repo labels a span, cuts,
-deletes or moves an edge of a segment; RunItBack's labelling tool does that.
-The cases are copied all the same, so that an edit added here later has them.
+What is not run:
+- cases/edits. Nothing in this repo labels a span, cuts, deletes or moves an
+  edge of a segment; RunItBack's labelling tool does that. The cases are
+  copied all the same, so that an edit added here later has them.
+- cases/import. Those are the checks RunItBack applies when it imports a
+  label file. They are RunItBack's to run.
+
+The same copy holds RunItBack's class definitions and class schema; the last
+tests here check this repo's class list and prompt against them.
 """
 
 import hashlib
@@ -25,9 +31,10 @@ from pathlib import Path
 
 import pytest
 
-from labeler import config, guardrails, label_files, server
+from labeler import classes, config, guardrails, label_files, llm, server
 
-CASES = Path(__file__).resolve().parent / "label_format_cases"
+SHARED = config.RUNITBACK_SHARED_DIR
+CASES = SHARED / "cases"
 TOLERANCE = 1e-6
 
 
@@ -116,9 +123,24 @@ def test_the_draft_writer_check_is_not_empty():
     assert any(_fields_the_draft_writer_does_not_know(g) for g in games)  # and the refusal is exercised
 
 
-def test_the_copied_cases_are_exactly_what_the_sync_script_wrote():
-    source = json.loads((CASES / "SOURCE.json").read_text())
-    on_disk = {str(p.relative_to(CASES)): hashlib.sha256(p.read_bytes()).hexdigest()
-               for p in CASES.rglob("*.json") if p.name != "SOURCE.json"}
-    assert on_disk == source["sha256"], "tests/label_format_cases was changed by hand; run scripts/sync_label_format.py"
+def test_the_copied_files_are_exactly_what_the_sync_script_wrote():
+    source = json.loads((SHARED / "SOURCE.json").read_text())
+    on_disk = {p.relative_to(SHARED).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+               for p in SHARED.rglob("*") if p.is_file() and p.name != "SOURCE.json"}
+    assert on_disk == source["sha256"], "runitback_shared/ was changed by hand; run scripts/sync_from_runitback.py"
     assert len(source["runitback_commit"]) == 40
+
+
+def test_the_class_list_is_the_schemas_in_the_same_order():
+    schema = json.loads((SHARED / "schema.json").read_text())
+    assert list(classes.CLASSES) == [c["id"] for c in schema["classes"]]
+
+
+def test_the_prompt_is_built_from_the_copied_definitions():
+    definitions = config.SCENE_CLASSES_FILE.read_text()
+    prompt = llm.build_prompt()
+    for heading in llm.PROMPT_SECTIONS:
+        assert llm._section(definitions, heading) in prompt
+    # Every class is defined in the text the LLM is given.
+    for name in classes.CLASSES:
+        assert name in prompt, name

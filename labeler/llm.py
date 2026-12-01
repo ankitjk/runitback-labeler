@@ -33,7 +33,7 @@ ANSWER_SCHEMA = {
     "required": ["screen", "reason"],
 }
 
-# The sections of CLASSES.md that go into the prompt. A heading may carry a note
+# The sections of RunItBack's class definitions (config.SCENE_CLASSES_FILE) that go into the prompt. A heading may carry a note
 # after the name, such as "Whole-screen classes (added 2026-11-26)".
 PROMPT_SECTIONS = ("Terms", "Classes", "Whole-screen classes")
 
@@ -42,14 +42,14 @@ def _section(markdown: str, heading: str) -> str:
     """The text under the '## heading' of a markdown file, up to the next '## '."""
     match = re.search(rf"^## {re.escape(heading)}(?: \([^)\n]*\))?\n(.*?)(?=^## |\Z)", markdown, flags=re.M | re.S)
     if not match:
-        raise ValueError(f"CLASSES.md has no section '## {heading}'")
+        raise ValueError(f"the class definitions have no section '## {heading}'")
     return match.group(1).strip()
 
 
 def build_prompt(classes_md: str | None = None) -> str:
-    """The instructions sent with every frame. The definitions are read from CLASSES.md, not retyped."""
+    """The instructions sent with every frame. The definitions are read from RunItBack's file, not retyped."""
     if classes_md is None:
-        classes_md = (config.REPO_ROOT / "CLASSES.md").read_text()
+        classes_md = config.SCENE_CLASSES_FILE.read_text()
     return "\n\n".join([
         "You are looking at one frame from a video of a two-player Super Smash Bros. Ultimate match. "
         "Report what the frame shows. Do not guess what happened before or after it.",

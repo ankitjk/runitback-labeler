@@ -16,6 +16,12 @@ GOLD_LABELS_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "gold_labels"  
 SKELETONS_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "skeletons"
 SKELETON_FORMAT = 1
 
+# RunItBack's files that this repo needs a copy of: the class definitions (the
+# LLM's prompt is built from them), the class schema, and the label format's
+# rules and cases. Written only by scripts/sync_from_runitback.py; never edited here.
+RUNITBACK_SHARED_DIR = REPO_ROOT / "runitback_shared"
+SCENE_CLASSES_FILE = RUNITBACK_SHARED_DIR / "SCENE_CLASSES.md"
+
 # The scene model's folder: scene_classifier.onnx and class_mapping.json. Set
 # LABELER_MODEL_DIR to use another model, for example a run folder written by RunItBack.
 MODEL_DIR = Path(os.environ.get("LABELER_MODEL_DIR") or REPO_ROOT / "models" / "heldout_g3").expanduser().resolve()
@@ -112,7 +118,3 @@ BOUNDS_TOLERANCE_SEC = 0.05
 # where the two disagreed (120.0 s) the LLM matched the human for 78.1 s and the
 # model for 6.1 s, so the LLM's label is used when it gave one.
 DEFERRED_LABEL = "llm"
-
-USE_CONTEXT_AGENT = False
-CONTEXT_MAX_FRAMES = 4
-CONTEXT_WINDOW_SEC = 2.0

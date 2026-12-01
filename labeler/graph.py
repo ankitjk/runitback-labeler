@@ -125,12 +125,9 @@ def build_graph(client, llm=None, rule: config.AcceptRule | None = None, checkpo
 
     def route_llm(state: State) -> str:
         segment = state["segments"][state["cursor"]]
-        decision = routing.after_llm(
-            segment, state["questions_asked"], max_questions, config.USE_CONTEXT_AGENT,
-            frozenset(state["agree_classes"]),
+        return routing.after_llm(
+            segment, state["questions_asked"], max_questions, frozenset(state["agree_classes"])
         )
-        # The context agent is not built yet, so its segments are deferred.
-        return "defer" if decision == "context" else decision
 
     def human(state: State) -> dict:
         """Pause the run and ask a person. Nothing may happen before interrupt():

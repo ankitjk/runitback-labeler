@@ -1,0 +1,280 @@
+{
+  "schema_format": 1,
+  "project": "RunItBack",
+  "description": "Scene classes of Super Smash Bros. Ultimate gameplay, labelled per game of a set.",
+  "group_name": "game",
+  "generated_from": [
+    "tools/label_segments.py",
+    "docs/SCENE_CLASSES.md",
+    "label_format/schemas/runitback/examples.json"
+  ],
+  "classes": [
+    {
+      "id": "non_gameplay",
+      "key": "0",
+      "color": "#9E9E9E",
+      "definition": "Loading screens, character select, stage select, results\nscreens, and anything else that isn't actual gameplay between the two players.\n**Pauses are non_gameplay.** The entrances and countdown before GO! are\n`pre_game`, and the GAME!/TIME! screen is `game_end` (see below).",
+      "examples": [
+        {
+          "image": "runitback/examples/non_gameplay_1.jpg",
+          "caption": "Character select",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 13.6s"
+        },
+        {
+          "image": "runitback/examples/non_gameplay_2.jpg",
+          "caption": "Results screen",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 278.7s"
+        }
+      ]
+    },
+    {
+      "id": "both_grounded",
+      "key": "1",
+      "color": "#4CAF50",
+      "definition": "Both players are grounded, within the stage.",
+      "examples": [
+        {
+          "image": "runitback/examples/both_grounded_1.jpg",
+          "caption": "Both players standing on the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 40.8s"
+        },
+        {
+          "image": "runitback/examples/both_grounded_2.jpg",
+          "caption": "Both players on the stage",
+          "credit": "Minnesota Smash Ultimate, youtube.com/watch?v=g5T1i-l9rrY at 166.5s"
+        }
+      ]
+    },
+    {
+      "id": "one_airborne",
+      "key": "2",
+      "color": "#2196F3",
+      "definition": "One player is grounded within the stage. The other is in the\nair within the stage.",
+      "examples": [
+        {
+          "image": "runitback/examples/one_airborne_1.jpg",
+          "caption": "One player high in the air, the other on the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 201.2s"
+        },
+        {
+          "image": "runitback/examples/one_airborne_2.jpg",
+          "caption": "One player in the air, the other on the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 410.4s"
+        }
+      ]
+    },
+    {
+      "id": "both_airborne",
+      "key": "3",
+      "color": "#00BCD4",
+      "definition": "Both players are in the air within the stage.",
+      "examples": [
+        {
+          "image": "runitback/examples/both_airborne_1.jpg",
+          "caption": "Both players in the air, nowhere near a platform",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 481.8s"
+        },
+        {
+          "image": "runitback/examples/both_airborne_2.jpg",
+          "caption": "Both players in the air, well above the platforms",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 116.4s"
+        }
+      ]
+    },
+    {
+      "id": "one_offstage",
+      "key": "4",
+      "color": "#FF9800",
+      "definition": "One player is offstage (off either side, or below the\nstage). The other is anywhere else: within the stage (grounded or in the air),\nor on the ledge.",
+      "examples": [
+        {
+          "image": "runitback/examples/one_offstage_1.jpg",
+          "caption": "One player off the side of the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 421.1s"
+        },
+        {
+          "image": "runitback/examples/one_offstage_2.jpg",
+          "caption": "One player off the side, the other on the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 526.5s"
+        }
+      ]
+    },
+    {
+      "id": "both_offstage",
+      "key": "5",
+      "color": "#FF5722",
+      "definition": "Both players are offstage: off the sides, below the stage,\nor one of each.",
+      "examples": [
+        {
+          "image": "runitback/examples/both_offstage_1.jpg",
+          "caption": "Both players off the side of the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 605.6s"
+        }
+      ]
+    },
+    {
+      "id": "one_on_ledge",
+      "key": "6",
+      "color": "#9C27B0",
+      "definition": "One player is hanging on either ledge (just outside the\nstage's bounds). The other is within the stage: grounded, knocked down, or in\nthe air.",
+      "examples": [
+        {
+          "image": "runitback/examples/one_on_ledge_1.jpg",
+          "caption": "One player hanging on the ledge, the other on the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 51.7s"
+        },
+        {
+          "image": "runitback/examples/one_on_ledge_2.jpg",
+          "caption": "One player hanging on the ledge, the other on the stage",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 237.3s"
+        }
+      ]
+    },
+    {
+      "id": "both_on_ledge",
+      "key": "7",
+      "color": "#E91E63",
+      "definition": "Both players are hanging on a ledge. If both are on the\n*same* ledge it lasts only a moment: the player who grabbed it later is pushed off.",
+      "examples": []
+    },
+    {
+      "id": "one_knocked_down",
+      "key": "8",
+      "color": "#795548",
+      "definition": "One player is knocked down (lying down, bouncing slightly\noff the ground) or in a tech animation (teching to avoid being knocked down;\nshows a slight yellow flash). The other player is within the stage.",
+      "examples": [
+        {
+          "image": "runitback/examples/one_knocked_down_1.jpg",
+          "caption": "One player lying on the stage after a hit",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 167.2s"
+        }
+      ]
+    },
+    {
+      "id": "both_knocked_down",
+      "key": "9",
+      "color": "#607D8B",
+      "definition": "Both players are knocked down or teching, within the stage.",
+      "examples": []
+    },
+    {
+      "id": "respawning",
+      "key": "R",
+      "color": "#FFEB3B",
+      "definition": "Any of:\n- a flash from one edge of the screen showing a player was just knocked out\n- a player knocked into the background (star KO), or large and close, slamming\n  against the screen\n- a player on the angel (respawn) platform\n- the stock count shown in the centre of the screen as a player respawns\n\nCue: until the respawn platform appears, one or both players have **no damage\npercentage** shown on their HUD. If either player is respawning, the frame is\n`respawning`.\n\nThe KO flash can happen on any stock; it shows that a player **was** knocked\nout. Compare `finishing_blow`, which shows that a final-stock KO is **likely**.",
+      "examples": [
+        {
+          "image": "runitback/examples/respawning_1.jpg",
+          "caption": "The stock count shown as a player respawns",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 67.6s"
+        },
+        {
+          "image": "runitback/examples/respawning_2.jpg",
+          "caption": "The KO flash and the stock count",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 281.4s"
+        }
+      ]
+    },
+    {
+      "id": "pre_game",
+      "key": "P",
+      "color": "#CFD8DC",
+      "definition": "From the first frame the stage is shown after the loading\nscreen (the characters' entrances) through the countdown, until GO! appears.\nThe first frame showing GO! is gameplay: the players can act from that frame.",
+      "examples": [
+        {
+          "image": "runitback/examples/pre_game_1.jpg",
+          "caption": "The countdown before GO!",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 11.8s"
+        },
+        {
+          "image": "runitback/examples/pre_game_2.jpg",
+          "caption": "The countdown before GO!",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 29.0s"
+        }
+      ]
+    },
+    {
+      "id": "game_end",
+      "key": "X",
+      "color": "#3F51B5",
+      "definition": "The **GAME!** screen, or the **TIME!** screen when the clock\nruns out, from the first frame the text appears until the wipe to the results\nscreen. The wipe depends on the broadcast: a white flash, hexagons, or another\ntransition. `non_gameplay` starts at the wipe's first frame.\n\nThe text is not on screen for the whole stretch. It shows for the first second\nor so. After it fades, the game's last moment stays on screen, almost still,\nwith the HUD showing, for about 1.5-2 seconds more. Those frames are still\n`game_end`, although a single frame can look like gameplay or a KO (on both\ngold games, 2026-11-30). (The GAME! screen was `respawning` from 2026-11-25 to\n2026-11-26.)",
+      "examples": [
+        {
+          "image": "runitback/examples/game_end_1.jpg",
+          "caption": "The GAME! text",
+          "credit": "Minnesota Smash Ultimate, youtube.com/watch?v=g5T1i-l9rrY at 170.4s"
+        },
+        {
+          "image": "runitback/examples/game_end_2.jpg",
+          "caption": "After the GAME! text fades, before the wipe: still game_end",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 427.8s"
+        }
+      ]
+    },
+    {
+      "id": "finishing_blow",
+      "key": "F",
+      "color": "#B71C1C",
+      "definition": "The **red flash** the game shows when it calculates that\na hit is likely to knock out a player on their **final stock**. From the first\nframe the red flash starts until it is completely gone; the zoom and freeze\nframe fall around the middle of it. It usually, but not always, ends in a KO;\nlabel what the frame shows, not the outcome. It is not `respawning`: that flash means a KO happened, on any stock.",
+      "examples": [
+        {
+          "image": "runitback/examples/finishing_blow_1.jpg",
+          "caption": "The red flash of a final-stock hit",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=QgVHJs1CWU0 at 268.9s"
+        },
+        {
+          "image": "runitback/examples/finishing_blow_2.jpg",
+          "caption": "The red flash of a final-stock hit",
+          "credit": "Wisconsin Smash, youtube.com/watch?v=XUkRx6CpL04 at 424.7s"
+        }
+      ]
+    }
+  ],
+  "group_fields": [
+    {
+      "id": "stage",
+      "name": "Stage",
+      "key": "T",
+      "default": "unknown",
+      "values": [
+        {
+          "id": "unknown",
+          "name": "Unknown"
+        },
+        {
+          "id": "small_battlefield",
+          "name": "Small Battlefield"
+        },
+        {
+          "id": "battlefield",
+          "name": "Battlefield"
+        },
+        {
+          "id": "final_destination",
+          "name": "Final Destination"
+        },
+        {
+          "id": "town_and_city",
+          "name": "Town and City"
+        },
+        {
+          "id": "smashville",
+          "name": "Smashville"
+        },
+        {
+          "id": "hollow_bastion",
+          "name": "Hollow Bastion"
+        },
+        {
+          "id": "kalos_pokemon_league",
+          "name": "Kalos Pokemon League"
+        },
+        {
+          "id": "pokemon_stadium_2",
+          "name": "Pokemon Stadium 2"
+        }
+      ]
+    }
+  ],
+  "guide": "## Terms\n\n- **Within the stage**: within the horizontal bounds of the stage and its\n  platforms, and above the stage.\n- **Offstage**: outside the stage's horizontal bounds (off either side), **or\n  below the stage**, even between its edges (e.g. recovering from underneath).\n- **Grounded**: walking, running, standing, shielding, doing a grounded move,\n  or in jumpsquat (the start-up of a jump), on the stage or a platform.\n\n## How a frame is classified\n\n1. If the frame is not gameplay, it is `pre_game`, `game_end` or\n   `non_gameplay`. If it is a finishing-blow zoom, it is `finishing_blow`. Stop.\n   (See \"Whole-screen classes\".)\n2. Decide each player's state: **respawning, offstage, on_ledge,\n   knocked_down, airborne, grounded**.\n3. Take the higher-ranked of the two:\n   **respawning > offstage > on_ledge > knocked_down > airborne > grounded**\n4. If both players share that state, the class is `both_<state>`; otherwise\n   `one_<state>`. `respawning` is one class whether one or both players are respawning.\n\nExamples: one offstage and one on the ledge -> `one_offstage`. One under the\nstage and one above it -> `one_offstage`. Both under the stage ->\n`both_offstage`. One on the ledge and one knocked down -> `one_on_ledge`.\n\nOrder of checks for a frame: `non_gameplay` / `pre_game` / `game_end` ->\n`finishing_blow` -> the player states, ranked as above."
+}

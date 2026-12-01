@@ -23,9 +23,6 @@ OPTIONAL_FIELDS = (
     "min_confidence",
     "llm_label",
     "llm_reason",
-    "context_label",
-    "context_reason",
-    "context_frames",
 )
 
 

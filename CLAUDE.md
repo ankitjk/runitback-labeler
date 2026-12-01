@@ -9,12 +9,13 @@ Built with LangGraph (the workflow) and an MCP server (the only access to data).
 
 | Read this | For |
 |-----------|-----|
-| `PLAN.md` | Build steps, settled decisions, module layout |
-| `CLASSES.md` | Class definitions and the ranking |
+| `PLAN.md` | Settled decisions, module layout, known limits, what is not built |
+| `runitback_shared/SCENE_CLASSES.md` | Class definitions and the ranking (an exact copy of RunItBack's; `CLASSES.md` has this repo's notes on them) |
+| `runitback_shared/LABEL_FORMAT.md` | The label file format and its rules (an exact copy of RunItBack's `label_format/README.md`) |
 | `docs/DRAFT_FORMAT.md` | The draft file's fields, and what the labelling GUI can and cannot do with it |
 | `docs/CONCEPTS.md` | LangGraph, MCP and evaluation terms in plain words |
 
-Run the `rules-reviewer` agent after finishing a plan step and before any commit.
+Run the `rules-reviewer` agent after finishing a piece of work and before any commit.
 
 ## Workflow for every change
 
@@ -45,12 +46,14 @@ because a sole owner cannot approve their own pull request.
 
 ## Why it exists
 
-RunItBack's bottleneck is labelled data. The whole corpus is one video
-(`XUkRx6CpL04`, 3 games, ~1,580 frames). On a game it has never seen, the scene
-model scores 48.3% (pooled over 3 leave-one-game-out folds). The 92% from
-earlier came from a random frame split that leaked near-duplicate frames 0.5 s
-apart, so it is not a real score. More labelled videos are the fix, and hand
-labelling is slow.
+RunItBack's bottleneck is labelled data. Its training data is one video
+(`XUkRx6CpL04`, 3 games). Game 1 of two more videos (`g5T1i-l9rrY`,
+`QgVHJs1CWU0`) is hand-labelled as gold: test data only. On those two gold
+games the six 14-class scene models built so far score 40.7% to 54.9% on
+their own (measured 2026-11-30; README and PLAN.md). An earlier 92% came
+from a random frame split that leaked near-duplicate frames 0.5 s apart, so
+it is not a real score. More labelled videos are the fix, and hand labelling
+is slow.
 
 ## Relationship to RunItBack
 
@@ -62,7 +65,7 @@ files only**, never by importing its code:
 | Human labels, training videos | `~/Projects/RunItBack/data/scene_classifier/raw_labels/<video_id>.json` |
 | Human labels, gold (test-only) videos | `~/Projects/RunItBack/data/scene_classifier/gold_labels/<video_id>.json`, marked `"role": "gold"` |
 | Label skeletons (detected game bounds, no labels; read-only) | `~/Projects/RunItBack/data/scene_classifier/skeletons/<video_id>.json` |
-| The label format's rules and shared cases (RunItBack's; copied here by `scripts/sync_label_format.py`, never edited here) | `~/Projects/RunItBack/label_format/` -> `tests/label_format_cases/` |
+| The label format's rules and cases, the class definitions and the class schema (RunItBack's; copied here by `scripts/sync_from_runitback.py` with a hash per file, never edited here) | `~/Projects/RunItBack/label_format/`, `docs/SCENE_CLASSES.md` -> `runitback_shared/` |
 | Video | `~/Projects/RunItBack/.video_cache/XUkRx6CpL04.mp4` (~470 MB) |
 | Labelling GUI | `~/Projects/RunItBack/tools/scene_labeler.py` - opens a draft with `--labels <file>` |
 | Model used here | `models/heldout_g3/scene_classifier.onnx` + `class_mapping.json` (this repo, gitignored) |
@@ -71,17 +74,11 @@ Do not modify RunItBack from this repo. Its ground-truth label files are read-on
 
 ## Label format (must match exactly - the GUI loads it)
 
-```json
-{
-  "video_id": "XUkRx6CpL04",
-  "video_path": ".video_cache/XUkRx6CpL04.mp4",
-  "games": [
-    {"game_number": 3, "stage": "final_destination",
-     "start_sec": 437.12, "end_sec": 646.4,
-     "labels": [{"start_sec": 437.12, "end_sec": 451.0, "class": "non_gameplay"}, ...]}
-  ]
-}
-```
+The format is RunItBack's: label format 1, written down in its
+`label_format/README.md` (copied to `runitback_shared/LABEL_FORMAT.md`), with
+cases every tool must pass (`runitback_shared/cases/`; this repo's runner is
+`tests/test_label_format.py`). Read that file; don't restate the format here.
+What this pipeline adds to a draft is in `docs/DRAFT_FORMAT.md`.
 
 Labels are **time segments**, not frames. Human segments are short, mostly
 0.2-0.6 s. Game bounds in the ground-truth file: game 1 0.0-204.0 s
@@ -111,8 +108,10 @@ both_knocked_down, respawning, pre_game, game_end, finishing_blow`
 The last three were added on 2026-11-29 (RunItBack added them on 2026-11-26).
 They describe the whole screen and are checked before the player states.
 
-**Definitions, tie-break ranking and open questions: `CLASSES.md`.** Use it
-for the LLM prompt and the review screen; don't paraphrase it from memory.
+**Definitions and tie-break ranking: `runitback_shared/SCENE_CLASSES.md`**, an
+exact copy of RunItBack's. The LLM prompt is built from it. Don't paraphrase
+it from memory and never edit the copy: change RunItBack's file, then run
+`scripts/sync_from_runitback.py`.
 
 The model knows only the classes that had enough training frames. **Always
 read its output order from `class_mapping.json`** (`{"0": "both_airborne", ...}`).
