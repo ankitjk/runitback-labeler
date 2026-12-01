@@ -16,6 +16,33 @@ Built with LangGraph (the workflow) and an MCP server (the only access to data).
 
 Run the `rules-reviewer` agent after finishing a plan step and before any commit.
 
+## Workflow for every change
+
+Adopted 2026-11-30. RunItBack has the same commit hook and tests workflow.
+
+1. **A significant change goes through a pull request.** Work on a branch,
+   push the branch, open a pull request into `main`. Significant means
+   anything that changes what the code does, what a guardrail allows, or a
+   number or claim in the docs. Since 2026-11-30 GitHub refuses any direct
+   push to `main`, so a typo needs a pull request too. The owner merges.
+2. **The tests run on every pull request** and on every push to `main`
+   (`.github/workflows/tests.yml`): the key scan, then `uv run pytest`. They
+   need no video, model file, API key or RunItBack checkout, so a test must
+   make its own files in a temporary folder. Do not merge while they fail.
+3. **A key scan runs before every commit** (`scripts/hooks/pre-commit`, which
+   runs `scripts/check_secrets.py --staged`). It refuses a commit that adds
+   something shaped like an API key, or a file this repo never commits
+   (`output/`, `models/`, video and model files, `.env`, `CLAUDE.local.md`), even when
+   `git add -f` got it past `.gitignore`. Turn it on once per clone:
+   `git config core.hooksPath scripts/hooks`. It knows the common key formats
+   only, so the Secrets rule below still stands. Use `git commit --no-verify`
+   only for a confirmed false alarm.
+
+`main` is protected on GitHub (set 2026-11-30): a pull request is required,
+the `tests` check must pass, the rules apply to administrators, and force
+pushes and deleting the branch are blocked. No approving review is required,
+because a sole owner cannot approve their own pull request.
+
 ## Why it exists
 
 RunItBack's bottleneck is labelled data. The whole corpus is one video

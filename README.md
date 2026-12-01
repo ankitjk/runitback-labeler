@@ -108,7 +108,10 @@ code always runs.
   own "training" or "gold" mark is all the code has, and a person types it.
 - **The API key stays out of the repo and out of the server.** It is read from
   an environment variable by the workflow only; the server process is started
-  without it.
+  without it. A scan before each commit, and again in the tests
+  workflow, refuses anything shaped like an API key and any file the repo
+  never commits (`scripts/check_secrets.py`; turn the commit hook on with
+  `git config core.hooksPath scripts/hooks`).
 - **The evaluation uses the graph's own routing functions**
   ([labeler/routing.py](labeler/routing.py)), so what is measured is what runs.
 
@@ -302,7 +305,7 @@ with `needs_review: true`.
 
 ```
 uv sync
-uv run pytest                                  # 201 tests, no video or key needed
+uv run pytest                                  # 207 tests, no video or key needed
 export GEMINI_API_KEY=...                      # from your keychain, not a file
 uv run python -m labeler.run --game 3          # label a game; asks up to 10 questions
 uv run python -m labeler.run --game 3 --no-llm --max-questions 0   # model only, nothing asked
