@@ -7,7 +7,7 @@ follow. Three tools read and write these files and cannot share code:
 |---|---|---|
 | `tools/scene_labeler.py` (desktop, edits in `tools/label_segments.py`) | Python | `tests/test_label_format.py` |
 | runitback-labeler (drafts labels with a model and an LLM) | Python | its own runner, on a checksummed copy of `cases/` (round trips; it makes no edits) |
-| the web labeller (community labelling in a browser) | JavaScript | its own runner (not written yet) |
+| the web labeller (community labelling in a browser) | JavaScript | `test/label_format.test.ts` in the web-labeler repo (`npm test`), on a checksummed copy |
 
 So the rules are fixed here as **cases stored as data files** (`cases/`), and
 each tool runs all of them. A tool passes when every case passes. To change a
@@ -17,6 +17,9 @@ rule, change or add a case here first, then every tool.
 
 One JSON file per video. Times are seconds from the video's start, stored to 4
 decimals (0.1 ms), which identifies a frame exactly: frame = round(time × fps).
+Identifying the frame is the rule, not the last digit: at 59.94 fps, frame 21
+is 0.35035s, which Python rounds to 0.3503 and a naive JavaScript rounding to
+0.3504, and both give back frame 21.
 
 ```json
 {

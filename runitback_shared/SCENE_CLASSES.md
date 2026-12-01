@@ -1,8 +1,13 @@
 # Scene classes - labelling definitions
 
 The definitions of the scene classifier's classes, used when labelling with
-`tools/scene_labeler.py`. This is the master copy; `runitback-labeler` keeps a
-copy for its LLM prompt. Change it here first.
+`tools/scene_labeler.py`. This is the master copy. Change it here first.
+
+Two tools read it by section heading, so keep the headings "Terms", "How a
+frame is classified", "Classes" and "Whole-screen classes":
+`tools/make_label_schema.py` builds the web labeller's schema from it, and
+runitback-labeler copies it with a script (checked by hash, from a named
+commit) to build its LLM prompt.
 
 Written 2026-11-24 from the project owner's labelling conventions.
 

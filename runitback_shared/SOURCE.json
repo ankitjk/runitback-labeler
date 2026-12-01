@@ -1,6 +1,6 @@
 {
   "copied_from": "RunItBack",
-  "runitback_commit": "027ee2a48fe476f5f7edb306826da93daabf16aa",
+  "runitback_commit": "f40716f376fccbed22bc392810e4bd02830069a8",
   "paths": {
     "label_format/README.md": "LABEL_FORMAT.md",
     "label_format/cases": "cases",
@@ -8,12 +8,12 @@
     "docs/SCENE_CLASSES.md": "SCENE_CLASSES.md"
   },
   "sha256": {
-    "LABEL_FORMAT.md": "45c935fe5fcd5afe53cef24e34f81f7dc4114ba7229ed08cff9c672dc0b7a525",
-    "SCENE_CLASSES.md": "896af5281c9ef7e1016989067808bf587ac06505b16a871647dbd9979a75e129",
+    "LABEL_FORMAT.md": "30e800d06ebe1fe69af6dd7f3efb458e04c59af9eec5e5dfc1b145033b4d627d",
+    "SCENE_CLASSES.md": "fbeced3bef6124113593f58dd75131973ad4cdb7d9f2f454087d03cadf16f466",
     "cases/edits/cut_at_segment_start_refused.json": "3cd22d0f55819707580c2d570afb1d7d76b9ccda177aa14274947c47bd511253",
     "cases/edits/cut_keeps_fields_and_source.json": "68b63a7cd18ad0e410514e832dcdb54400be390343ca9b49c66276a9e08f34c7",
     "cases/edits/delete_leaves_a_gap.json": "edeb48b8437a69edda97dc8d05793bce67f43e3a9d3b76b5f41c153ea5a66d3a",
-    "cases/edits/label_already_that_class_refused.json": "d93c06fa8650972e1382d22adf1edc00e9bf5f6d64f429efe34da61e5fc8f19b",
+    "cases/edits/label_already_that_class_refused.json": "9b7e1d9da8d630ae788b7439783ec446692eefafa64de8ab8eee9cd115ba37b6",
     "cases/edits/label_at_frame_times.json": "0b8d976321e318ccb0b63f571534c6b3a8dc7f95295ee611a909b3a0b15d2b0b",
     "cases/edits/label_does_not_join_draft_segment.json": "690d0295a0323711782ec0e62c4e5007479f9818055e5210b954566bd266696c",
     "cases/edits/label_fixes_an_overlap.json": "e61d3273cbb48f994e85045297c63247de091820ca0cce6d94caa2d6083f70f8",
