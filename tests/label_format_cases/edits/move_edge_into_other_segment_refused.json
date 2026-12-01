@@ -1,0 +1,24 @@
+{
+  "rule": "An edge move that would run into a segment it does not share the edge with is refused.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 1.5,
+      "end_sec": 2.0,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "move_edge",
+    "at": 0.5,
+    "edge": "end",
+    "to": 1.75
+  },
+  "refused": true
+}

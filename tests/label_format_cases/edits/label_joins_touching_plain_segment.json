@@ -1,0 +1,25 @@
+{
+  "rule": "A new label joins a touching segment of the same class that has no draft fields.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "class": "both_grounded",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "label",
+    "start": 1.0,
+    "end": 2.0,
+    "class": "both_grounded"
+  },
+  "after": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 2.0,
+      "class": "both_grounded",
+      "source": "human"
+    }
+  ]
+}

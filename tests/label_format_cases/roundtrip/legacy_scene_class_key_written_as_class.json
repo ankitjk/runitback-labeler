@@ -1,0 +1,41 @@
+{
+  "rule": "A segment's class may be read from `scene_class` (oldest files); it is written as `class`.",
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 0.0,
+        "end_sec": 10.0,
+        "labels": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 10.0,
+            "scene_class": "both_grounded"
+          }
+        ]
+      }
+    ]
+  },
+  "saved": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 0.0,
+        "end_sec": 10.0,
+        "labels": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 10.0,
+            "class": "both_grounded"
+          }
+        ]
+      }
+    ]
+  }
+}

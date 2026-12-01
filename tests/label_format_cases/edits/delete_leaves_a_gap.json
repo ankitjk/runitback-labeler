@@ -1,0 +1,29 @@
+{
+  "rule": "Deleting a segment leaves its time unlabelled.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 1.0,
+      "end_sec": 2.0,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "delete",
+    "at": 0.5
+  },
+  "after": [
+    {
+      "start_sec": 1.0,
+      "end_sec": 2.0,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ]
+}

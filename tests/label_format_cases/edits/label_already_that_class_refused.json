@@ -1,0 +1,18 @@
+{
+  "rule": "Labelling time one segment already covers with that class is refused (nothing would change).",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 2.0,
+      "class": "both_grounded",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "label",
+    "start": 0.5,
+    "end": 1.5,
+    "class": "both_grounded"
+  },
+  "refused": true
+}

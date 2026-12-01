@@ -229,6 +229,22 @@ action (which frame to look at) in a loop. Everything around it is fixed.
     `training` while its hand labels are gold. RunItBack remade that
     skeleton as gold the same day; after that its game 1 took the hand-label
     bounds and its games 2 and 3 were refused as unlabelled gold games.
+23. **The label format is RunItBack's, and its shared cases are run here**
+    (2026-12-01). RunItBack fixes label format 1 as data files
+    (`label_format/cases/` there). `scripts/sync_label_format.py` copies them
+    into `tests/label_format_cases/` from a named RunItBack commit and records
+    the commit and each file's hash; a test fails if a copied case no longer
+    matches its recorded hash (it cannot compare with RunItBack itself, which
+    GitHub's test run cannot see). `tests/test_label_format.py` runs the 8 round-trip cases through
+    this repo's label-file reader and its one writer. The 23 edit cases are
+    copied but not run: nothing here labels a span, cuts, deletes or moves an
+    edge. If a case fails, the case is not edited here; RunItBack is told.
+    - Reading a label file maps the oldest files' `scene_class` to `class`
+      and changes nothing else.
+    - `save_draft_labels` is not a load-and-save. It still refuses a segment
+      field it does not know (so the workflow cannot invent fields), which
+      means a segment carrying `spot_check` cannot be saved through it yet.
+      Whether to allow that field is open.
 
 ## Layout
 

@@ -1,0 +1,43 @@
+{
+  "rule": "A span covering one whole segment and part of another relabels and widens the whole one, keeping its fields; the other is trimmed.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 1.0,
+      "end_sec": 2.0,
+      "class": "one_airborne",
+      "source": "llm",
+      "needs_review": true,
+      "model_label": "one_airborne",
+      "llm_label": "both_grounded"
+    }
+  ],
+  "edit": {
+    "op": "label",
+    "start": 0.5,
+    "end": 2.0,
+    "class": "both_airborne"
+  },
+  "after": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 0.5,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 0.5,
+      "end_sec": 2.0,
+      "class": "both_airborne",
+      "source": "human",
+      "needs_review": true,
+      "model_label": "one_airborne",
+      "llm_label": "both_grounded"
+    }
+  ]
+}

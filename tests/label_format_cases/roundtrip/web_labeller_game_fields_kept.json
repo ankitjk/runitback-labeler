@@ -1,0 +1,31 @@
+{
+  "rule": "A game's mode and labelled_by list survive load and save, with the list's order kept.",
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": ".video_cache/abcDEF12345.mp4",
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "unknown",
+        "start_sec": 0.0,
+        "end_sec": 60.0,
+        "labels": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 5.0,
+            "class": "pre_game",
+            "source": "human"
+          }
+        ],
+        "mode": "youtube",
+        "labelled_by": [
+          "first-handle",
+          "second-handle"
+        ]
+      }
+    ],
+    "format": 1,
+    "role": "training",
+    "duration_sec": 60.0
+  }
+}

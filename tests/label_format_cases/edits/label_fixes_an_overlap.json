@@ -1,0 +1,37 @@
+{
+  "rule": "Labelling over an overlap leaves no overlap.",
+  "before": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 2.0,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 1.0,
+      "end_sec": 3.0,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ],
+  "edit": {
+    "op": "label",
+    "start": 1.0,
+    "end": 2.0,
+    "class": "one_airborne"
+  },
+  "after": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "class": "both_grounded",
+      "source": "human"
+    },
+    {
+      "start_sec": 1.0,
+      "end_sec": 3.0,
+      "class": "one_airborne",
+      "source": "human"
+    }
+  ]
+}

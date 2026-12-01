@@ -305,7 +305,7 @@ with `needs_review: true`.
 
 ```
 uv sync
-uv run pytest                                  # 207 tests, no video or key needed
+uv run pytest                                  # no video or key needed
 export GEMINI_API_KEY=...                      # from your keychain, not a file
 uv run python -m labeler.run --game 3          # label a game; asks up to 10 questions
 uv run python -m labeler.run --game 3 --no-llm --max-questions 0   # model only, nothing asked
