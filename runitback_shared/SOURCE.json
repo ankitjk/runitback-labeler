@@ -1,6 +1,6 @@
 {
   "copied_from": "RunItBack",
-  "runitback_commit": "f40716f376fccbed22bc392810e4bd02830069a8",
+  "runitback_commit": "b77a6e0c7e84176667c6af9996917b546ceb6e5f",
   "paths": {
     "label_format/README.md": "LABEL_FORMAT.md",
     "label_format/cases": "cases",
@@ -8,7 +8,7 @@
     "docs/SCENE_CLASSES.md": "SCENE_CLASSES.md"
   },
   "sha256": {
-    "LABEL_FORMAT.md": "30e800d06ebe1fe69af6dd7f3efb458e04c59af9eec5e5dfc1b145033b4d627d",
+    "LABEL_FORMAT.md": "2f4a9e0b16651dcaa85279b550fe51eec8933f9fe57cc3779b34acef26d75778",
     "SCENE_CLASSES.md": "fbeced3bef6124113593f58dd75131973ad4cdb7d9f2f454087d03cadf16f466",
     "cases/edits/cut_at_segment_start_refused.json": "3cd22d0f55819707580c2d570afb1d7d76b9ccda177aa14274947c47bd511253",
     "cases/edits/cut_keeps_fields_and_source.json": "68b63a7cd18ad0e410514e832dcdb54400be390343ca9b49c66276a9e08f34c7",
