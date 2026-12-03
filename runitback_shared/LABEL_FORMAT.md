@@ -7,7 +7,7 @@ follow. Three tools read and write these files and cannot share code:
 |---|---|---|
 | `tools/scene_labeler.py` (desktop, edits in `tools/label_segments.py`) | Python | `tests/test_label_format.py` |
 | runitback-labeler (drafts labels with a model and an LLM) | Python | its own runner, on a checksummed copy of `cases/` (round trips; it makes no edits) |
-| the web labeller (community labelling in a browser) | JavaScript | `test/label_format.test.ts` in the web-labeler repo (`npm test`), on a checksummed copy |
+| the web labeller (community labelling in a browser) | JavaScript | `test/label_format.test.ts` in the runitback-web-labeler repo (`npm test`), on a checksummed copy |
 
 So the rules are fixed here as **cases stored as data files** (`cases/`), and
 each tool runs all of them. A tool passes when every case passes. To change a
