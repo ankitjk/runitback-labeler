@@ -29,6 +29,7 @@ RUNITBACK_MAIN_REF = "origin/main"
 # rules and cases. Written only by scripts/sync_from_runitback.py; never edited here.
 RUNITBACK_SHARED_DIR = REPO_ROOT / "runitback_shared"
 SCENE_CLASSES_FILE = RUNITBACK_SHARED_DIR / "SCENE_CLASSES.md"
+SCHEMA_FILE = RUNITBACK_SHARED_DIR / "schema.json"  # the classes and the per-game fields (stage, characters)
 
 # The scene model's folder: scene_classifier.onnx and class_mapping.json. Set
 # LABELER_MODEL_DIR to use another model, for example a run folder written by RunItBack.

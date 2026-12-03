@@ -47,14 +47,20 @@ def _video_path(video_id: str) -> Path:
     return path
 
 
-# Fields of a skeleton that a draft sets itself and so never copies.
+# Fields of a game that a draft sets itself and so never copies, from a skeleton or a hand-label file.
 _DRAFT_OWN_GAME_FIELDS = {"game_number", "stage", "start_sec", "end_sec", "labels", "status", "produced_by",
                           "bounds_confirmed"}
 _DRAFT_OWN_FILE_FIELDS = {"video_id", "video_path", "games"}
 
 
+def _game_field_ids() -> list[str]:
+    """The ids of the fields that describe a game (RunItBack: stage and both characters), from the copied schema."""
+    fields = json.loads(config.SCHEMA_FILE.read_text())["group_fields"]
+    return [field["id"] for field in fields]
+
+
 def game_bounds(video_id: str, game_number: int) -> dict:
-    """A game's start, end and stage, and the video's role. Never returns the game's labels.
+    """A game's start, end, stage and characters, and the video's role. Never returns the game's labels.
 
     The bounds come from the hand-label file if it has the game, and otherwise
     from the video's label skeleton (label_files.resolve_game has the rules).
@@ -84,6 +90,13 @@ def game_bounds(video_id: str, game_number: int) -> dict:
         "bounds_source": found["source"],
         "warnings": list(found["list_warnings"]),
     }
+    if found["source"] == "labels":
+        # What the hand-label file says about the game itself (stage, characters)
+        # goes into the draft, so a person does not set it twice. Nothing about
+        # its labels does: not the labels, and not who made them or how
+        # (labelled_by, mode), because the draft's labels are not theirs.
+        bounds["game_fields"] = {field: game[field] for field in _game_field_ids()
+                                 if field in game and field not in _DRAFT_OWN_GAME_FIELDS}
     if found["source"] == "skeleton":
         detection = found["file"].get("detection")
         detected = detection.get("warnings", []) if isinstance(detection, dict) else []
@@ -303,7 +316,7 @@ def save_draft_labels(
                 # go_sec and the rest come over as the skeleton had them. Only
                 # RunItBack's labelling tool confirms bounds or calls a game
                 # labelled; here it is a draft.
-                **(bounds["skeleton_game"] if from_skeleton else {}),
+                **(bounds["skeleton_game"] if from_skeleton else bounds["game_fields"]),
                 **({"status": "draft"} if from_skeleton else {}),
                 "game_number": game_number,
                 "stage": bounds["stage"],

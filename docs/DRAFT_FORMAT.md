@@ -66,9 +66,20 @@ segment:
 | `llm_label`, `llm_reason` | The first LLM's class and its one-line reason. Present only if it was asked |
 
 `stage`, and the game's `start_sec` and `end_sec`, are copied from the
-ground-truth file's entry for that game. If no hand-label file has the game,
-they come from the video's label skeleton (see "A draft made from a skeleton"
-below).
+ground-truth file's entry for that game. So are the other fields that describe
+the game itself, if that entry has them: the per-game fields of RunItBack's
+schema (`runitback_shared/schema.json`, `group_fields`), which since
+2026-12-03 are `stage`, `character_p1` and `character_p2`. Nothing else is
+copied from that entry or its file: not the labels, not `labelled_by`, `mode`
+or `status` (the draft's labels were not made that way), and not any other
+field, including detection fields such as `go_sec` and fields this code does
+not know. A draft is a new file, not a save of the hand-label file, so this
+is a deliberate exception to the format's rule that every tool keeps unknown
+fields. If no hand-label file has the game, everything comes from the video's
+label skeleton (see "A draft made from a skeleton" below).
+
+This pipeline never works out a stage or a character. A draft of a new video
+says stage `unknown` and has no characters unless its skeleton has them.
 
 Each game also carries `produced_by`, which records what made the draft:
 
@@ -219,3 +230,12 @@ measurements on new videos decide whether the screen is built. It is to show
 The finished file is copied into `raw_labels/` by the person, as a deliberate
 step. Training reads only `start_sec`, `end_sec` and `class`, so the extra
 fields do no harm there.
+
+**The stage and both characters must be set first.** Since 2026-12-03
+RunItBack's import (`tools/import_labels.py`) refuses a game with labels whose
+`stage`, `character_p1` or `character_p2` is missing or `unknown`, and a test
+there fails if such a game is in its label folders. A draft of a new video has
+none of the three set unless its skeleton has them, so the person sets them in the labelling tool during
+review (the schema gives the keys `T`, `Q` and `W`). Checked at RunItBack
+commit `e42a84a` by reading the import's code and the schema; importing a
+draft has not been tried from this repo.

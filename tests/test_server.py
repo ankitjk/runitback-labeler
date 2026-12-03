@@ -51,7 +51,7 @@ def test_game_bounds_never_returns_labels(world):
     bounds = server.game_bounds(VIDEO_ID, 1)
     assert bounds == {"video_path": f".video_cache/{VIDEO_ID}.mp4", "stage": "battlefield",
                       "start_sec": 1.0, "end_sec": 4.0, "role": "training",
-                      "bounds_source": "labels", "warnings": []}
+                      "bounds_source": "labels", "warnings": [], "game_fields": {}}
 
 
 def test_unknown_game_and_unknown_video_are_refused(world):
@@ -430,7 +430,14 @@ def test_predict_says_where_the_bounds_came_from(world, monkeypatch):
 
     monkeypatch.setattr(server, "_get_model", lambda: FakeModel())
     make_skeleton(games=[(1, 0.5, 4.2), (2, 4.2, 4.9)])
-    assert server.predict_segments(VIDEO_ID, 1)["bounds_source"] == "labels"
+    truth = config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(truth.read_text())
+    data["games"][0].update(character_p1="shulk", character_p2="falco")
+    truth.write_text(json.dumps(data))
+    from_labels = server.predict_segments(VIDEO_ID, 1)
+    assert from_labels["bounds_source"] == "labels"
+    # The prediction tool hands back the stage and nothing else the hand-label file says about the game.
+    assert "game_fields" not in from_labels and "shulk" not in json.dumps(from_labels)
     for _ in range(2):  # the second time from the cache
         result = server.predict_segments(VIDEO_ID, 2)
         assert (result["bounds_source"], result["start_sec"], result["end_sec"]) == ("skeleton", 4.2, 4.9)
@@ -520,3 +527,65 @@ def test_a_warning_about_the_list_is_returned_by_the_tools_and_leaves_the_bounds
     saved = server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])
     assert saved["warnings"] == ["the list may be out of date"]
     assert "out of date" not in (world / f"{VIDEO_ID}_g1_draft.json").read_text()  # printed, never stored
+
+
+# What a hand-label file says about the game itself (RunItBack: stage and both characters).
+
+def edit_hand_game(**fields):
+    path = config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(path.read_text())
+    data["games"][0].update(fields)
+    path.write_text(json.dumps(data))
+
+
+def test_a_draft_keeps_the_stage_and_characters_of_a_game_in_the_hand_label_file(world):
+    edit_hand_game(character_p1="shulk", character_p2="falco")
+    assert server.game_bounds(VIDEO_ID, 1)["game_fields"] == {"character_p1": "shulk", "character_p2": "falco"}
+    assert server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])["saved"] is True
+    game = json.loads((world / f"{VIDEO_ID}_g1_draft.json").read_text())["games"][0]
+    assert (game["stage"], game["character_p1"], game["character_p2"]) == ("battlefield", "shulk", "falco")
+
+
+def test_a_gold_games_draft_keeps_its_characters_and_is_still_marked_gold(world):
+    make_gold(world, labels=[{"start_sec": 1.0, "end_sec": 4.0, "class": "both_grounded"}])
+    path = config.GOLD_LABELS_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(path.read_text())
+    data["games"][0].update(character_p1="kazuya", character_p2="wolf")
+    path.write_text(json.dumps(data))
+    assert server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0, "one_airborne")])["saved"] is True
+    draft = json.loads((world / f"{VIDEO_ID}_g1_draft.json").read_text())
+    game = draft["games"][0]
+    assert draft["role"] == "gold" and (game["character_p1"], game["character_p2"]) == ("kazuya", "wolf")
+    assert [label["class"] for label in game["labels"]] == ["one_airborne"]  # the draft's own, not the hand labels
+
+
+def test_a_draft_does_not_invent_a_character_the_hand_label_file_does_not_have(world):
+    edit_hand_game(character_p1="shulk")
+    server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])
+    game = json.loads((world / f"{VIDEO_ID}_g1_draft.json").read_text())["games"][0]
+    assert game["character_p1"] == "shulk" and "character_p2" not in game
+
+
+def test_a_draft_takes_nothing_about_the_hand_labels_themselves(world):
+    # Who labelled the game by hand, and how, describes labels the draft does not have.
+    edit_hand_game(labelled_by=["handle-one"], mode="youtube", youtube_quality="hd720", status="labelled",
+                   bounds_confirmed=True, a_field_added_later="x")
+    assert server.game_bounds(VIDEO_ID, 1)["game_fields"] == {}
+    server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])
+    game = json.loads((world / f"{VIDEO_ID}_g1_draft.json").read_text())["games"][0]
+    assert set(game) == {"game_number", "stage", "start_sec", "end_sec", "produced_by", "labels"}
+    assert [label["class"] for label in game["labels"]] == ["both_grounded"] and game["labels"][0]["source"] == "model"
+
+
+def test_the_fields_that_describe_a_game_come_from_the_schema(world, tmp_path, monkeypatch):
+    # A field RunItBack adds to its schema later is carried without a change here.
+    # A schema that named the labels as such a field would still not get them.
+    schema = tmp_path / "schema.json"
+    schema.write_text(json.dumps({"group_fields": [{"id": "stage"}, {"id": "ruleset"}, {"id": "labels"}]}))
+    monkeypatch.setattr(config, "SCHEMA_FILE", schema)
+    edit_hand_game(ruleset="tournament", character_p1="shulk")
+    assert server.game_bounds(VIDEO_ID, 1)["game_fields"] == {"ruleset": "tournament"}
+
+
+def test_the_copied_schema_names_the_stage_and_both_characters():
+    assert server._game_field_ids() == ["stage", "character_p1", "character_p2"]
