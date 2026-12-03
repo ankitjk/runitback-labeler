@@ -206,6 +206,12 @@ labeller reads from `main`.
     benchmark. The import refuses it as training (`benchmark_video`); it may be
     gold.
 
+**The reason ids are fixed.** The web labeller's code names `gold` and
+`benchmark` (a gold file may still be opened for a video listed only for those
+reasons, which is how the owner labels gold in the page), so neither is renamed
+without changing the web labeller first. A new reason may be added: a tool
+treats an id it does not know as blocking.
+
 The list holds only what is in this repo. A video someone has sent but the
 owner has not imported is not on it; the web labeller's receiver knows those.
 A video on the list may still be labelled by the owner in the desktop tool.
