@@ -202,7 +202,8 @@ are training checkpoints, not needed here.
   decision 19).
 - **Benchmark videos are never drafted as training data.** A video that
   RunItBack's video list marks `benchmark` is refused when its role is
-  training, and no training video is drafted while the list cannot be read.
+  training. So is one the list calls gold or gives a reason this code does not know, and
+  no training video is drafted while the list cannot be read.
   Checked in code (PLAN.md decision 24).
 - **Be honest about numbers.** Report measured results only, and say when
   something wasn't measured. This project will be shown publicly.

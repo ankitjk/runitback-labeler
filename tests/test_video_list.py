@@ -34,7 +34,7 @@ def checkout(tmp_path, monkeypatch):
 
 def test_no_warning_when_the_list_matches_the_one_on_main(checkout):
     assert real_warning() is None
-    assert label_files.benchmark_video_ids() == {"BENCHvideo1"}
+    assert label_files.video_list_reasons() == {"BENCHvideo1": {"benchmark"}}
 
 
 def test_a_warning_when_main_has_a_different_list(checkout):
@@ -44,7 +44,7 @@ def test_a_warning_when_main_has_a_different_list(checkout):
     git(checkout, "update-ref", "refs/remotes/origin/main", "HEAD")
     git(checkout, "reset", "-q", "--hard", "HEAD~1")
     assert "differs" in real_warning() and "origin/main" in real_warning()
-    assert label_files.benchmark_video_ids() == {"BENCHvideo1"}  # the folder's list is the one used
+    assert set(label_files.video_list_reasons()) == {"BENCHvideo1"}  # the folder's list is the one used
 
 
 def test_a_list_that_differs_only_in_layout_is_the_same_list(checkout):

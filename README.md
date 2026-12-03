@@ -97,8 +97,8 @@ code always runs.
   only if the model's training record shows no game of that video.
 - **Benchmark videos are never drafted as training data.** RunItBack lists
   the videos its detection is measured on. The server refuses to draft one as
-  a training video, and refuses every training video if it cannot read that
-  list. A run warns when the list may be out of date.
+  a training video, refuses a training video listed as gold or for a reason it does not know, and
+  refuses every training video if it cannot read that list. A run warns when the list may be out of date.
 - **Hand labels are read-only.** Drafts go to `output/`, never over the
   ground-truth files. The prediction tool takes only a game's start, end and
   stage from the hand-label file and never returns its labels.

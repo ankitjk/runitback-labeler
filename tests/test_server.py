@@ -476,11 +476,54 @@ def test_the_benchmark_check_matches_the_whole_id_exactly(world, video_list):
     assert server.game_bounds(VIDEO_ID, 1)["role"] == "training"
 
 
-def test_only_the_benchmark_reason_stops_a_draft(world, video_list):
+def test_a_labelled_video_is_still_drafted(world, video_list):
     # "labelled" is there to stop a community labeller repeating work; this
     # pipeline drafts labelled games on purpose, to be scored against them.
-    write_video_list(video_list, [(VIDEO_ID, ["labelled"]), ("OTHERvideo1", ["benchmark"])])
+    write_video_list(video_list, [(VIDEO_ID, ["labelled"]), ("OTHERvideo1", ["benchmark", "holdout"])])
     assert server.game_bounds(VIDEO_ID, 1)["warnings"] == []
+
+
+@pytest.mark.parametrize("reasons, named", [
+    (["holdout"], "'holdout'"),
+    (["labelled", "holdout"], "'holdout'"),
+    (["zebra", "holdout"], "'holdout', 'zebra'"),
+    (["Benchmark"], "'Benchmark'"),  # a reason is compared exactly, like an id
+    ([""], "''"),
+])
+def test_a_reason_this_code_does_not_know_stops_a_draft(world, video_list, reasons, named):
+    # RunItBack's format: a new reason may be added, and a tool treats one it does not know as blocking.
+    write_video_list(video_list, [(VIDEO_ID, reasons)])
+    for tool in (lambda: server.game_bounds(VIDEO_ID, 1), lambda: server.predict_segments(VIDEO_ID, 1),
+                 lambda: server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])):
+        with pytest.raises(ValueError, match=f"a reason this code does not know \\({named}\\)"):
+            tool()
+    assert not world.exists() or list(world.iterdir()) == []
+
+
+def test_a_video_listed_twice_has_all_its_reasons_checked(world, video_list):
+    write_video_list(video_list, [(VIDEO_ID, ["labelled"]), (VIDEO_ID, ["benchmark"])])
+    with pytest.raises(ValueError, match="is a benchmark video"):
+        server.game_bounds(VIDEO_ID, 1)
+
+
+def test_a_video_the_list_calls_gold_is_not_drafted_as_a_training_video(world, video_list):
+    # The list says gold, but the only label file here is a training one.
+    write_video_list(video_list, [(VIDEO_ID, ["gold"])])
+    with pytest.raises(ValueError, match="says 'TESTvideo01' is gold"):
+        server.game_bounds(VIDEO_ID, 1)
+    # The case the skeleton rules could not catch: a gold video given a skeleton that says training.
+    (config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json").unlink()
+    make_skeleton(role="training")
+    with pytest.raises(ValueError, match="says 'TESTvideo01' is gold"):
+        server.save_draft_labels(VIDEO_ID, 1, [seg(0.5, 4.2)])
+    assert not world.exists() or list(world.iterdir()) == []
+
+
+def test_a_gold_video_is_not_stopped_by_a_reason_this_code_does_not_know(world, video_list):
+    # The gold rules already keep a gold video out of training; the list is for training videos.
+    write_video_list(video_list, [(VIDEO_ID, ["gold", "holdout"])])
+    make_gold(world, labels=[{"start_sec": 1.0, "end_sec": 4.0, "class": "both_grounded"}])
+    assert server.game_bounds(VIDEO_ID, 1)["role"] == "gold"
 
 
 @pytest.mark.parametrize("content, message", [
@@ -493,6 +536,7 @@ def test_only_the_benchmark_reason_stops_a_draft(world, video_list):
     (json.dumps({"list_format": 1, "videos": [{"video_id": "TESTvideo01"}]}), "an entry this code cannot read"),
     (json.dumps({"list_format": 1, "videos": [{"video_id": 5, "reasons": ["benchmark"]}]}), "an entry this code cannot read"),
     (json.dumps({"list_format": 1, "videos": [{"video_id": "TESTvideo01", "reasons": "benchmark"}]}), "an entry this code cannot read"),
+    (json.dumps({"list_format": 1, "videos": [{"video_id": "OTHERvideo1", "reasons": []}]}), "an entry this code cannot read"),
 ])
 def test_no_training_video_is_drafted_while_the_list_cannot_be_read(world, video_list, content, message):
     if content is None:
