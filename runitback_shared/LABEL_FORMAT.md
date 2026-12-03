@@ -48,7 +48,8 @@ is 0.35035s, which Python rounds to 0.3503 and a naive JavaScript rounding to
 - **Game:** `game_number`, `start_sec`, `end_sec`, `labels`. Games are
   contiguous and do not overlap. A game's labels cover `[start_sec, end_sec)`.
   Each of the schema's `group_fields` is stored on the game under its `id`
-  (RunItBack: `stage`, `"unknown"` when not set); absent means its default.
+  (RunItBack: `stage`, `character_p1` and `character_p2`, each `"unknown"`
+  when not set); absent means its default.
 - **Segment:** `start_sec`, `end_sec`, `class`, covering `[start_sec, end_sec)`.
   `source: "human"` marks a segment a person decided. Oldest files use
   `scene_class` for `class`; read it, write `class`.
