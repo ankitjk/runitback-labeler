@@ -63,9 +63,14 @@ is 0.35035s, which Python rounds to 0.3503 and a naive JavaScript rounding to
     segment of the game was made or moved in YouTube mode, since then its
     times cannot all be trusted to the frame.
   - `labelled_by`: a list of handles, in the order each person first edited
-    the game, without repeats. A handle is a name the person chose, never an
-    email or real name: the files are public. A list, not the latest editor,
-    so a game can always be traced to everyone who labelled it.
+    the game, without repeats. A handle is never an email or real name: the
+    files are public. On the public page (sign-in with Discord, since
+    2026-12-03) it is a code the web labeller's receiving program makes from
+    the labeller's Discord account with a secret key, such as `rib-4k7q2m9xab`:
+    the same for the same account, and not traceable to the person from
+    anything public. On a page run locally it is a name the person typed. A
+    list, not the latest editor, so a game can always be traced to everyone
+    who labelled it.
   - `youtube_quality` (YouTube-mode games only): the lowest quality the player
     showed while the game was edited, in YouTube's names (`tiny`, `small`,
     `medium`, `large`, `hd720`, `hd1080`, ...). Streams below 720p are 30 fps,
