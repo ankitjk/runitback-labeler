@@ -64,7 +64,8 @@ def game_bounds(video_id: str, game_number: int) -> dict:
 
     The bounds come from the hand-label file if it has the game, and otherwise
     from the video's label skeleton (label_files.resolve_game has the rules).
-    A training video that RunItBack lists as a benchmark video is refused there.
+    A training video that RunItBack's video list calls a benchmark or gold
+    video, or gives a reason this code does not know, is refused there.
 
     A gold game is labelled by hand before any draft of it exists, so that the
     person labelling it is not steered by a draft. This refuses a gold game

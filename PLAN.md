@@ -254,10 +254,22 @@ segment goes is made by code.
       `runitback_shared/`. It changes whenever a video is labelled or
       measured on, and a copy that is out of date would let a new benchmark
       video through.
-    - Only the reason `benchmark` stops a draft. `labelled` is for community
-      labellers; this pipeline drafts labelled games on purpose, to score
-      the draft against them. `gold` is taken from the gold label files,
-      which decision 19 already reads.
+    - `benchmark` stops a draft, and so does any reason this code does not
+      know (added 2026-12-03), with an error that names it. RunItBack's
+      format says a new reason may be added and a tool treats one it does
+      not know as blocking: a new reason exists to keep a video out of
+      training, and code that ignored it would let that video through. The
+      known reasons are `benchmark`, `labelled` and `gold`. `labelled` is
+      for community labellers; this pipeline drafts labelled games on
+      purpose, to score the draft against them. A gold video's role
+      comes from its gold label file (decision 19), so a gold video is not
+      checked against the list. But a video the list calls `gold` whose
+      label files here make it a training video is refused: the two
+      disagree. That catches part of the limit in decision 22, a gold video
+      given a skeleton that says `training`, once RunItBack's list has the
+      video as gold. When RunItBack adds a reason, this code is changed to
+      say what it means for a draft.
+    - A list entry with no reasons is an entry this code cannot read.
     - A gold video is not checked against the list. A benchmark video may be
       gold, and the gold rules keep it out of training.
     - If the list is missing, is not `list_format` 1, or has an entry this
@@ -287,7 +299,7 @@ labeler/
   classes.py     the 14 classes, the 6 player states, the ranking -> class   (pure)
   guardrails.py  validate_segments(): every check before a save            (pure)
   routing.py     after_predict(), after_llm()                              (pure)
-  label_files.py finds a video's hand-label file, its skeleton, and its role (training or gold); refuses benchmark videos
+  label_files.py finds a video's hand-label file, its skeleton, and its role (training or gold); checks RunItBack's video list
   inference.py   preprocessing + ONNX + class_mapping.json   (server only)
   server.py      the MCP server: 3 tools
   mcp_client.py  opens the server, wraps the 3 tool calls

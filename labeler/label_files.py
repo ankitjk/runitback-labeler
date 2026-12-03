@@ -6,7 +6,8 @@ gold videos are test data only, hand-labelled before any draft of them exists,
 and never trained on. A video is one or the other, never both.
 
 RunItBack also lists the videos that must not be labelled as training data.
-A benchmark video on that list is never drafted as a training video.
+A training video is never drafted if that list calls it a benchmark video or
+a gold video, or gives it a reason this code does not know.
 """
 
 import json
@@ -18,7 +19,11 @@ from labeler.guardrails import check_video_id
 
 TRAINING = "training"
 GOLD = "gold"
-BENCHMARK = "benchmark"  # a reason in RunItBack's video list
+# The reasons in RunItBack's video list that this code knows. Its format says a
+# tool treats a reason it does not know as blocking.
+BENCHMARK = "benchmark"  # RunItBack's detection is measured on the video: never drafted as training
+LABELLED = "labelled"    # already hand-labelled: drafted on purpose, to score the draft against the labels
+KNOWN_REASONS = {BENCHMARK, LABELLED, GOLD}  # a gold video's role comes from its gold label file
 
 
 class NoLabelFile(ValueError):
@@ -84,13 +89,11 @@ def load_skeleton(video_id: str) -> dict | None:
     return data
 
 
-def benchmark_video_ids() -> set[str]:
-    """The ids of the videos RunItBack's detection is measured on, from its video list.
+def video_list_reasons() -> dict[str, set[str]]:
+    """Each video on RunItBack's list of videos not to label, and the reasons it is there.
 
-    Training on such a video would inflate RunItBack's benchmarks, and its
-    import refuses one as training. Raises ValueError if the list is missing or
-    is not the list this code knows: a check that cannot read its list must
-    stop the draft, not pass it.
+    Raises ValueError if the list is missing or is not the list this code
+    knows: a check that cannot read its list must stop the draft, not pass it.
     """
     path = config.VIDEO_LIST_FILE
     refused = "so no training video is drafted until it can be read (update the RunItBack folder)"
@@ -109,15 +112,14 @@ def benchmark_video_ids() -> set[str]:
     videos = data.get("videos")
     if not isinstance(videos, list):
         raise ValueError(f"RunItBack's list of videos not to label at {path} has no list of videos, {refused}")
-    benchmark = set()
+    listed: dict[str, set[str]] = {}
     for entry in videos:
         reasons = entry.get("reasons") if isinstance(entry, dict) else None
-        if not (isinstance(reasons, list) and isinstance(entry.get("video_id"), str)
+        if not (isinstance(reasons, list) and reasons and isinstance(entry.get("video_id"), str)
                 and all(isinstance(reason, str) for reason in reasons)):
             raise ValueError(f"RunItBack's list of videos not to label at {path} has an entry this code cannot read, {refused}")
-        if BENCHMARK in reasons:
-            benchmark.add(entry["video_id"])
-    return benchmark
+        listed.setdefault(entry["video_id"], set()).update(reasons)
+    return listed
 
 
 def video_list_warning() -> str | None:
@@ -173,8 +175,9 @@ def resolve_game(video_id: str, game_number: int) -> dict:
 
     Returns {"source": "labels" | "skeleton", "role", "file", "game", "start_sec",
     "end_sec", "notes", "list_warnings"}. The rules, agreed with RunItBack:
-    - a training video on RunItBack's list of benchmark videos is refused, and
-      so is any training video while that list cannot be read;
+    - a training video that RunItBack's video list marks as a benchmark video
+      or a gold video, or gives a reason this code does not know, is refused,
+      and so is any training video while that list cannot be read;
     - a video whose skeleton and label file give different roles is refused;
     - the hand-label file's bounds win for every game it has;
     - a gold video's game is never taken from a skeleton: it has to be in the
@@ -204,10 +207,26 @@ def resolve_game(video_id: str, game_number: int) -> dict:
     # gold, and the gold rules already keep it out of training.
     list_warnings = []
     if role == TRAINING:
-        if video_id in benchmark_video_ids():  # the whole id, compared exactly
+        reasons = video_list_reasons().get(video_id, set())  # the whole id, compared exactly
+        if BENCHMARK in reasons:
+            # Training on such a video would inflate RunItBack's benchmarks, and its import refuses one.
             raise ValueError(
                 f"{video_id!r} is a benchmark video: RunItBack's detection is measured on it, "
                 "so it is never drafted as a training video"
+            )
+        if GOLD in reasons:
+            # The list calls a video gold when it has a gold label file. Here it has
+            # none, so its role came from a training file or from a skeleton.
+            raise ValueError(
+                f"RunItBack's list of videos not to label says {video_id!r} is gold, but its label files here "
+                "make it a training video; a video must be one or the other, so nothing is drafted until they agree"
+            )
+        unknown = sorted(reasons - KNOWN_REASONS)
+        if unknown:
+            raise ValueError(
+                f"RunItBack's list of videos not to label gives {video_id!r} a reason this code does not know "
+                f"({', '.join(repr(reason) for reason in unknown)}), so it is not drafted as a training video "
+                "until this code is told what that reason means"
             )
         warning = video_list_warning()
         list_warnings = [warning] if warning else []
