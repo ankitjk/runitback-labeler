@@ -58,6 +58,7 @@ def game_bounds(video_id: str, game_number: int) -> dict:
 
     The bounds come from the hand-label file if it has the game, and otherwise
     from the video's label skeleton (label_files.resolve_game has the rules).
+    A training video that RunItBack lists as a benchmark video is refused there.
 
     A gold game is labelled by hand before any draft of it exists, so that the
     person labelling it is not steered by a draft. This refuses a gold game
@@ -81,12 +82,12 @@ def game_bounds(video_id: str, game_number: int) -> dict:
         "end_sec": end,
         "role": role,
         "bounds_source": found["source"],
-        "warnings": [],
+        "warnings": list(found["list_warnings"]),
     }
     if found["source"] == "skeleton":
         detection = found["file"].get("detection")
         detected = detection.get("warnings", []) if isinstance(detection, dict) else []
-        bounds["warnings"] = [str(w) for w in detected] + [f"game {game_number}: {note}" for note in found["notes"]]
+        bounds["warnings"] += [str(w) for w in detected] + [f"game {game_number}: {note}" for note in found["notes"]]
         # Carried into the draft unchanged, so the labelling tool still has them.
         bounds["skeleton_game"] = {k: v for k, v in game.items() if k not in _DRAFT_OWN_GAME_FIELDS}
         bounds["skeleton_file"] = {k: v for k, v in found["file"].items() if k not in _DRAFT_OWN_FILE_FIELDS}
@@ -285,7 +286,7 @@ def save_draft_labels(
     if produced_by["scene_model_sha256"] is None:
         errors.append(f"no scene model file in {config.MODEL_DIR.name}, so the draft could not say what made it")
     if errors:
-        return {"saved": False, "errors": errors}
+        return {"saved": False, "errors": errors, "warnings": bounds["warnings"]}
 
     from_skeleton = bounds["bounds_source"] == "skeleton"
     draft = {

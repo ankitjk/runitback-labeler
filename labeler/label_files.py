@@ -4,15 +4,21 @@ RunItBack keeps hand labels in two folders. A training video's file is in
 raw_labels/. A gold video's file is in gold_labels/ and says "role": "gold":
 gold videos are test data only, hand-labelled before any draft of them exists,
 and never trained on. A video is one or the other, never both.
+
+RunItBack also lists the videos that must not be labelled as training data.
+A benchmark video on that list is never drafted as a training video.
 """
 
 import json
+import subprocess
+from pathlib import Path
 
 from labeler import config
 from labeler.guardrails import check_video_id
 
 TRAINING = "training"
 GOLD = "gold"
+BENCHMARK = "benchmark"  # a reason in RunItBack's video list
 
 
 class NoLabelFile(ValueError):
@@ -78,6 +84,79 @@ def load_skeleton(video_id: str) -> dict | None:
     return data
 
 
+def benchmark_video_ids() -> set[str]:
+    """The ids of the videos RunItBack's detection is measured on, from its video list.
+
+    Training on such a video would inflate RunItBack's benchmarks, and its
+    import refuses one as training. Raises ValueError if the list is missing or
+    is not the list this code knows: a check that cannot read its list must
+    stop the draft, not pass it.
+    """
+    path = config.VIDEO_LIST_FILE
+    refused = "so no training video is drafted until it can be read (update the RunItBack folder)"
+    try:
+        data = json.loads(path.read_text())
+    except FileNotFoundError:
+        raise ValueError(f"RunItBack's list of videos not to label is missing at {path}, {refused}") from None
+    except (OSError, ValueError) as error:
+        raise ValueError(f"RunItBack's list of videos not to label at {path} cannot be read ({error}), {refused}") from None
+    if not isinstance(data, dict) or data.get("list_format") != config.VIDEO_LIST_FORMAT:
+        found = data.get("list_format") if isinstance(data, dict) else None
+        raise ValueError(
+            f"RunItBack's list of videos not to label at {path} has list_format {found!r}, "
+            f"not {config.VIDEO_LIST_FORMAT}, {refused}"
+        )
+    videos = data.get("videos")
+    if not isinstance(videos, list):
+        raise ValueError(f"RunItBack's list of videos not to label at {path} has no list of videos, {refused}")
+    benchmark = set()
+    for entry in videos:
+        reasons = entry.get("reasons") if isinstance(entry, dict) else None
+        if not (isinstance(reasons, list) and isinstance(entry.get("video_id"), str)
+                and all(isinstance(reason, str) for reason in reasons)):
+            raise ValueError(f"RunItBack's list of videos not to label at {path} has an entry this code cannot read, {refused}")
+        if BENCHMARK in reasons:
+            benchmark.add(entry["video_id"])
+    return benchmark
+
+
+def video_list_warning() -> str | None:
+    """A warning if the video list in the RunItBack folder may be out of date, else None.
+
+    Compares the list in the folder with the one on the folder's own record of
+    GitHub's main (config.RUNITBACK_MAIN_REF). Nothing is fetched, so this is
+    only as fresh as the folder's last fetch, and it changes nothing there.
+    """
+    path, ref = config.VIDEO_LIST_FILE, config.RUNITBACK_MAIN_REF
+
+    def cannot(why: str) -> str:
+        return f"could not check that RunItBack's list of videos not to label is up to date: {why}"
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(path.parent), *args], capture_output=True, timeout=10,
+                              stdin=subprocess.DEVNULL)
+
+    try:
+        top = git("rev-parse", "--show-toplevel")
+        if top.returncode != 0:
+            return cannot(f"{path.parent} is not in a git checkout")
+        in_repo = path.resolve().relative_to(Path(top.stdout.decode().strip()).resolve()).as_posix()
+        on_main = git("show", f"{ref}:{in_repo}")
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        return cannot(str(error))
+    if on_main.returncode != 0:
+        return cannot(f"the RunItBack folder has no {ref}, or {ref} has no list")
+    try:
+        same = json.loads(on_main.stdout) == json.loads(path.read_text())
+    except (OSError, ValueError):
+        same = False
+    if same:
+        return None
+    return (f"RunItBack's list of videos not to label differs between the RunItBack folder and its {ref} "
+            "(as of that folder's last fetch); if the folder is behind, update it before drafting, "
+            "or a benchmark video may be missed")
+
+
 def _number(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -93,7 +172,9 @@ def resolve_game(video_id: str, game_number: int) -> dict:
     """Where a game's bounds come from: the hand-label file if it has the game, else the skeleton.
 
     Returns {"source": "labels" | "skeleton", "role", "file", "game", "start_sec",
-    "end_sec", "notes"}. The rules, agreed with RunItBack:
+    "end_sec", "notes", "list_warnings"}. The rules, agreed with RunItBack:
+    - a training video on RunItBack's list of benchmark videos is refused, and
+      so is any training video while that list cannot be read;
     - a video whose skeleton and label file give different roles is refused;
     - the hand-label file's bounds win for every game it has;
     - a gold video's game is never taken from a skeleton: it has to be in the
@@ -119,13 +200,24 @@ def resolve_game(video_id: str, game_number: int) -> dict:
             "a video must be one or the other, so nothing is drafted until they match"
         )
     role = role or skeleton["role"]
+    # A gold video is not checked against the list: a benchmark video may be
+    # gold, and the gold rules already keep it out of training.
+    list_warnings = []
+    if role == TRAINING:
+        if video_id in benchmark_video_ids():  # the whole id, compared exactly
+            raise ValueError(
+                f"{video_id!r} is a benchmark video: RunItBack's detection is measured on it, "
+                "so it is never drafted as a training video"
+            )
+        warning = video_list_warning()
+        list_warnings = [warning] if warning else []
 
     hand_games = labels.get("games", []) if labels else []
     for game in hand_games:
         if game.get("game_number") == game_number:
             start, end = _bounds(game, video_id, "the label file")
             return {"source": "labels", "role": role, "file": labels, "game": game,
-                    "start_sec": start, "end_sec": end, "notes": []}
+                    "start_sec": start, "end_sec": end, "notes": [], "list_warnings": list_warnings}
     if skeleton is None:
         raise ValueError(f"video {video_id!r} has no game {game_number!r}")
     game = find_game(skeleton, video_id, game_number)
@@ -163,7 +255,7 @@ def resolve_game(video_id: str, game_number: int) -> dict:
         if start >= end:
             raise disagree
     return {"source": "skeleton", "role": role, "file": skeleton, "game": game,
-            "start_sec": start, "end_sec": end, "notes": notes}
+            "start_sec": start, "end_sec": end, "notes": notes, "list_warnings": list_warnings}
 
 
 def find_game(data: dict, video_id: str, game_number: int) -> dict:

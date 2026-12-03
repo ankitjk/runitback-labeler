@@ -635,6 +635,8 @@ async def evaluate(video_id: str, game_number: int, sample_fps: int | None = Non
     truth = load_truth(video_id, game_number)
     async with LabelerClient() as client:
         prediction = await client.predict_segments(video_id, game_number, sample_fps)
+        for warning in prediction.get("warnings", []):
+            print(f"  warning: {warning}")
         segments = [{**s, "model_label": s["class"]} for s in prediction["segments"]]
         if llm is not None:
             segments = await ask_llm_about_all(client, llm, video_id, segments)

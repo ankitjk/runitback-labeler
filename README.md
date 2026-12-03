@@ -95,6 +95,10 @@ code always runs.
   a gold game until its hand labels cover the whole game, marks a gold game's draft as gold so
   that training refuses it, and the evaluation scores a model on a gold game
   only if the model's training record shows no game of that video.
+- **Benchmark videos are never drafted as training data.** RunItBack lists
+  the videos its detection is measured on. The server refuses to draft one as
+  a training video, and refuses every training video if it cannot read that
+  list. A run warns when the list may be out of date.
 - **Hand labels are read-only.** Drafts go to `output/`, never over the
   ground-truth files. The prediction tool takes only a game's start, end and
   stage from the hand-label file and never returns its labels.

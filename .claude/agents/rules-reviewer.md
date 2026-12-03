@@ -66,6 +66,12 @@ were skipped.
     this), and the diff changes those files only together with `SOURCE.json`,
     as `scripts/sync_from_runitback.py` writes them. The class list in
     `labeler/classes.py` matches `runitback_shared/schema.json`.
+14. **Benchmark videos are never drafted as training data.**
+    `label_files.resolve_game` checks RunItBack's video list for every
+    training video before returning bounds, refuses a `benchmark` video, and
+    refuses when the list cannot be read (PLAN.md decision 24). No tool
+    returns a game's bounds or writes a draft by another path, and the list
+    is read from RunItBack, never copied or edited here.
 
 ## Report
 

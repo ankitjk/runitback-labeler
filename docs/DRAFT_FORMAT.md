@@ -108,8 +108,14 @@ draft then also carries:
 Any other field the skeleton has, on the game or the file, is copied too.
 Only the drafted game is written, as in every draft.
 
+A warning that RunItBack's video list may be out of date is returned by the
+tools and printed at the end of a run. It is never written into the draft.
+
 Refused, in code (`resolve_game` in `labeler/label_files.py`):
 
+- a training video that RunItBack's video list marks `benchmark`, and any
+  training video while that list cannot be read. This applies to every draft,
+  not only one made from a skeleton (PLAN.md decision 24)
 - a video whose skeleton and hand-label file give different roles
 - a gold video's game that is only in the skeleton (a gold game is labelled by hand first)
 - a skeleton game that lies wholly inside a game the hand-label file has, or has one wholly inside it
@@ -132,7 +138,7 @@ draft in the GUI has not been tried.
 
 ## Checks before a draft is written
 
-Done in code inside `save_draft_labels` (the rules are in `labeler/guardrails.py`; the two that need files are in `labeler/server.py`). If any check
+Done in code inside `save_draft_labels` (the rules are in `labeler/guardrails.py`; the two that need files are in `labeler/server.py`, and the video-list check is in `labeler/label_files.py`). If any check
 fails, nothing is written and the error names the segment and the rule.
 
 - every `class` is one of the 14
@@ -144,6 +150,7 @@ fails, nothing is written and the error names the segment and the rule.
 - the LLM's name and prompt id, if given, are plain names (letters, digits, `.`, `_`, `-`)
 - the scene model's file exists, so `produced_by` can be filled in
 - for a gold video, the game's hand labels already cover it from start to end, with at most 2 s unlabelled (a gold game is labelled before any draft of it is made)
+- for a training video, RunItBack's list of videos not to label can be read and does not mark the video `benchmark`. This one stops the tool with an error before the other checks run
 
 Every broken rule is listed in the result, not only the first. The file is
 written to a temporary name and then renamed, so a crash cannot leave half a

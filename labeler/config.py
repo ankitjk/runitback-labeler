@@ -15,6 +15,14 @@ GOLD_LABELS_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "gold_labels"  
 # (tools/make_label_skeleton.py there). They give game bounds for a game no hand-label file has.
 SKELETONS_DIR = RUNITBACK_ROOT / "data" / "scene_classifier" / "skeletons"
 SKELETON_FORMAT = 1
+# RunItBack's list of videos that must not be labelled as training data (its
+# label_format/README.md, "Videos not to label"). Read from the RunItBack folder
+# each time, not copied: it changes whenever a video is labelled or measured on.
+VIDEO_LIST_FILE = RUNITBACK_ROOT / "label_format" / "schemas" / "runitback" / "videos.json"
+VIDEO_LIST_FORMAT = 1
+# What the list in the folder is compared with, to warn when the folder is out
+# of date: the folder's own record of GitHub's main, as of its last fetch.
+RUNITBACK_MAIN_REF = "origin/main"
 
 # RunItBack's files that this repo needs a copy of: the class definitions (the
 # LLM's prompt is built from them), the class schema, and the label format's
