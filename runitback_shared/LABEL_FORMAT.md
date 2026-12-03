@@ -140,6 +140,7 @@ compare with `saved`, or with `file` itself when `saved` is absent.
   "file_name": "abcDEF12345.json",
   "video": {"fps": 60.0, "duration_sec": 120.0, "resolution": [1920, 1080]},
   "benchmark_video_ids": ["abcDEF12345"],
+  "group_fields": [{"id": "stage", "default": "unknown", "required": true, "values": [{"id": "unknown"}]}],
   "file": {label file},
   "refused": ["fps_mismatch"],
   "gold_games_counted": [1, 2]
@@ -148,7 +149,10 @@ compare with `saved`, or with `file` itself when `saved` is absent.
 
 `video` is RunItBack's copy of the video. `benchmark_video_ids`, when present, are
 the ids of the videos RunItBack is measured on (none when absent); a runner
-passes them to the check. `refused` is the set of problem codes
+passes them to the check. `group_fields`, when present, are the per-game fields
+to check the file's games against, in the schema's shape (none are checked when
+absent): a value the field does not list is refused, and so is a required field
+missing or at its default in a game that has labels. `refused` is the set of problem codes
 the file must get, every one, not just the first; empty means it is imported.
 `gold_games_counted`, when present, lists the games that count as gold. The
 codes and what each refuses are listed at the top of `tools/import_labels.py`.
@@ -185,8 +189,19 @@ labelling page, and a change merged to `main` reaches labellers at once.
   `image` is a path relative to the schema file.
 - `group_fields`: values set once per group (game), not per segment. Each has
   `id` (the game's field name), `name`, `key` (one keyboard character, not
-  used by a class), `default`, and `values` (`{id, name}`, the default
-  included). RunItBack's one field is the stage.
+  used by a class), `default`, `values` (`{id, name}`, the default
+  included), and optionally `required` (true or absent). A required field must
+  be set to something other than its default on every group that has labels: a
+  tool does not call a file complete, and RunItBack does not import it, until
+  then. A group with no labels is not checked. RunItBack has three: `stage`, and `character_p1` and
+  `character_p2`, each player's character from the roster in
+  `data/characters.json`. Player 1 is the left HUD and player 2 the right. The
+  characters are a record of which characters have labelled games
+  (`tools/label_coverage.py`), not a training input, and only singles sets are
+  labelled. All three are required. The stage's values end with `other`, for
+  a stage outside the list, so a labeller is never made to pick a wrong one;
+  `unknown` means not set. A game where a field was never set has no such key;
+  read that as the field's default.
 - `guide`: Markdown shown beside the definitions: terms, and how to choose a
   class when several apply.
 

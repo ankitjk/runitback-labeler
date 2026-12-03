@@ -1,6 +1,6 @@
 {
   "copied_from": "RunItBack",
-  "runitback_commit": "f064122cd49c1a2fc36f9bdb01a73fc8103394d5",
+  "runitback_commit": "e38a0e8d0cc8e28964c6e060ab46dd54fb9a1b5a",
   "paths": {
     "label_format/README.md": "LABEL_FORMAT.md",
     "label_format/cases": "cases",
@@ -8,7 +8,7 @@
     "docs/SCENE_CLASSES.md": "SCENE_CLASSES.md"
   },
   "sha256": {
-    "LABEL_FORMAT.md": "60f96d7f5cc4209a9183b7c214031472ee486bc7eb8d0159715f394e55e472d5",
+    "LABEL_FORMAT.md": "823526825d627756998adc9b1ed3d07db846ce54eb4c5dcc2d3aebc1d72123d4",
     "SCENE_CLASSES.md": "fbeced3bef6124113593f58dd75131973ad4cdb7d9f2f454087d03cadf16f466",
     "cases/edits/cut_at_segment_start_refused.json": "3cd22d0f55819707580c2d570afb1d7d76b9ccda177aa14274947c47bd511253",
     "cases/edits/cut_keeps_fields_and_source.json": "68b63a7cd18ad0e410514e832dcdb54400be390343ca9b49c66276a9e08f34c7",
@@ -42,6 +42,7 @@
     "cases/import/duration_within_a_second_accepted.json": "1825491f66a74156c95e1158b5454f8b342c6b6d31cd0d1cf57897b5ddfddad4",
     "cases/import/email_handle_refused.json": "abc97e2d9b4f61ca07106fd243f32104f47f7afaafb63845ebaba0664ebc7932",
     "cases/import/every_problem_reported.json": "a16129886edefd8ec196e91354db792bcdf284201171b608eebd894da07f01e4",
+    "cases/import/field_value_outside_schema_refused.json": "6a5affd33d41ac9eed0d95d95f16a31dad2f8e254b4b64cfcbd23e3a661e0754",
     "cases/import/file_without_role_takes_import_role.json": "f5c4eee9cb78d9394ea13648ec4db5947cf2734db60c7b191eebf6409490d9fc",
     "cases/import/format_2_refused.json": "badc270ed9d6e92b6797d41bd811920d51533287b26bd8841833594a83e6ca07",
     "cases/import/fps_mismatch_refused.json": "c9feeb0a619c57912366b2749071ffcd731328b2400fdfb798889d4c60960641",
@@ -50,7 +51,13 @@
     "cases/import/gold_game_in_youtube_mode_refused.json": "9e99a6c2396a7a0bf45555d7a23bc804c058fd7f6d3e2f522b3517805d07c341",
     "cases/import/legacy_scene_class_key_checked.json": "fe57e1e756fcb47d64358adbdb8905620422a2ac50fd03329a5ef5377e128655",
     "cases/import/local_game_needs_fps_and_resolution.json": "c44a8350e614ceb80ed6901f0df5fdefa540119bff3e3ebaa27cc20fe23ba229",
+    "cases/import/other_stage_counts_as_set.json": "ef0b96cad853f7bbe5cf82d30c1103578db44ed705e515b09b7febf41a149e91",
     "cases/import/overlapping_segments_refused.json": "e5122a62303c664b475dde434ba0e7a6a366a9ffbb3547c5b0f219b94396c48b",
+    "cases/import/required_field_at_default_refused.json": "ec57334698b6dd3ba83fba4d69f5265f4e04c8c8ed273681888ae723bc0a0da9",
+    "cases/import/required_field_missing_refused.json": "5a715bace367b0327e1e1a6952b9ac6f11d84ea00ad6d5d13375915b2c0f30ea",
+    "cases/import/required_fields_apply_to_gold.json": "3590c38909e50f10500f2dd34e77cb2f920a17eefa9dc693b822bc96f5131cc2",
+    "cases/import/required_fields_not_checked_for_a_game_without_labels.json": "a7b66fbf913615167e62a7792faf92d44f5b27f230f0da771263fd3ae2f715f7",
+    "cases/import/required_fields_set_accepted.json": "ccfba479fa951a887c82ae2e44682262261644fe400967279152b974db59b796",
     "cases/import/resolution_mismatch_refused.json": "619d260ab5cf72acbdc7858d415815e0cdb5113ecfeca8f29dd34057f538219e",
     "cases/import/training_file_as_gold_refused.json": "f6c837f57c1b64914e451b3bc542281c028bffaa4399ee5c74f81a9bb6b068a4",
     "cases/import/trimmed_download_refused.json": "1ac3300c533067b9ee042e85db8bde152d06ae308b350ac3ec79c5bdb205b753",
@@ -64,6 +71,6 @@
     "cases/roundtrip/stage_kept.json": "bfcd3ba1da52028e0be72d1b9f576226c922118ec5f569e166d1d200c2f18319",
     "cases/roundtrip/unknown_fields_kept_at_every_level.json": "ab366aec342a0f809103da27d25388261feee54c3163ec516d9775f96cd5be01",
     "cases/roundtrip/web_labeller_game_fields_kept.json": "a616927cee8981363bc488bd6a563b60ec9b680367887050eb82f0131a1b7ec5",
-    "schema.json": "96aebac2c5ca6625b69c83cc65c51ade52b6256f4fabbc0c23019a702e8f3da9"
+    "schema.json": "11424f2eac953590c50d4ba8c9c4e5321827cde59c8e179b09678f843ac12195"
   }
 }

@@ -1,0 +1,143 @@
+{
+  "rule": "Gold files are held to the same rule: a labelled gold game with a character not set is refused.",
+  "import_as": "gold",
+  "file_name": "abcDEF12345.json",
+  "video": {
+    "fps": 60.0,
+    "duration_sec": 120.0,
+    "resolution": [
+      1920,
+      1080
+    ]
+  },
+  "group_fields": [
+    {
+      "id": "stage",
+      "default": "unknown",
+      "required": true,
+      "values": [
+        {
+          "id": "unknown"
+        },
+        {
+          "id": "battlefield"
+        },
+        {
+          "id": "other"
+        }
+      ]
+    },
+    {
+      "id": "character_p1",
+      "default": "unknown",
+      "required": true,
+      "values": [
+        {
+          "id": "unknown"
+        },
+        {
+          "id": "ken"
+        },
+        {
+          "id": "sonic"
+        }
+      ]
+    },
+    {
+      "id": "character_p2",
+      "default": "unknown",
+      "required": true,
+      "values": [
+        {
+          "id": "unknown"
+        },
+        {
+          "id": "ken"
+        },
+        {
+          "id": "sonic"
+        }
+      ]
+    },
+    {
+      "id": "notes_flag",
+      "default": "none",
+      "values": [
+        {
+          "id": "none"
+        },
+        {
+          "id": "odd"
+        }
+      ]
+    }
+  ],
+  "file": {
+    "video_id": "abcDEF12345",
+    "video_path": "abcDEF12345.mp4",
+    "format": 1,
+    "fps": 60.0,
+    "duration_sec": 120.0,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "games": [
+      {
+        "game_number": 1,
+        "stage": "battlefield",
+        "start_sec": 0.0,
+        "end_sec": 60.0,
+        "labels": [
+          {
+            "start_sec": 0.0,
+            "end_sec": 10.0,
+            "class": "pre_game",
+            "source": "human"
+          },
+          {
+            "start_sec": 10.0,
+            "end_sec": 60.0,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ],
+        "mode": "local",
+        "labelled_by": [
+          "handle-one"
+        ],
+        "character_p1": "unknown",
+        "character_p2": "sonic"
+      },
+      {
+        "game_number": 2,
+        "stage": "battlefield",
+        "start_sec": 60.0,
+        "end_sec": 120.0,
+        "labels": [
+          {
+            "start_sec": 60.0,
+            "end_sec": 70.0,
+            "class": "pre_game",
+            "source": "human"
+          },
+          {
+            "start_sec": 70.0,
+            "end_sec": 120.0,
+            "class": "both_grounded",
+            "source": "human"
+          }
+        ],
+        "mode": "local",
+        "labelled_by": [
+          "handle-one"
+        ],
+        "character_p1": "ken",
+        "character_p2": "sonic"
+      }
+    ]
+  },
+  "refused": [
+    "required_field_not_set"
+  ]
+}
