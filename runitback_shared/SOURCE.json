@@ -1,6 +1,6 @@
 {
   "copied_from": "RunItBack",
-  "runitback_commit": "d1033c3878e10d8ca16bccba43e61b9f6fffc566",
+  "runitback_commit": "87d7d7fc5d4f95b818ffb0ed2b64b69688dc002f",
   "paths": {
     "label_format/README.md": "LABEL_FORMAT.md",
     "label_format/cases": "cases",
@@ -8,7 +8,7 @@
     "docs/SCENE_CLASSES.md": "SCENE_CLASSES.md"
   },
   "sha256": {
-    "LABEL_FORMAT.md": "d809a991a8d2d5e350908f9ad1b4ca8c0fa8a3f64c07b2e2e21aa259727c936f",
+    "LABEL_FORMAT.md": "19c0c1adb7df03f199d91d4c60bff5c53a3aa1444ea2921e895f80b899a4d7e0",
     "SCENE_CLASSES.md": "fbeced3bef6124113593f58dd75131973ad4cdb7d9f2f454087d03cadf16f466",
     "cases/edits/cut_at_segment_start_refused.json": "3cd22d0f55819707580c2d570afb1d7d76b9ccda177aa14274947c47bd511253",
     "cases/edits/cut_keeps_fields_and_source.json": "68b63a7cd18ad0e410514e832dcdb54400be390343ca9b49c66276a9e08f34c7",
@@ -34,6 +34,9 @@
     "cases/edits/set_class_keeps_draft_fields.json": "6765a562ffc652c23589ad0da92431335eef94994a3fb8d206767da5bacda288",
     "cases/edits/set_class_same_class_refused.json": "82302ca397f7530d80eb1febca1e02759c171ec2fba92ff0c68be19feae0cfaf",
     "cases/import/accepted_training_file.json": "b5f8e25873c0223d3b23f18b72668713c1ffdea9d865aeb3630c07206d27a437",
+    "cases/import/benchmark_check_matches_the_whole_id.json": "53a07dff9e1c09a620bd0da840e9aee5f48d2fffa06e9bf91a74b8b6f60795c8",
+    "cases/import/benchmark_video_as_gold_accepted.json": "d3413c6dd36ea3a747683114f10649af1ac9097dab654dc8a5885c08e3555294",
+    "cases/import/benchmark_video_as_training_refused.json": "eb61d1c852afa2f380155d0790643193ebe4c91be614af80f976685070b6dcd0",
     "cases/import/class_outside_schema_refused.json": "727a80d5006f8a1fff428c2762f94bcfb350533da3d20b59db46d1896c443abd",
     "cases/import/duration_always_needed.json": "3b70db32c770fcaf440262c960e919d29eb7d639d2e9a2706aff62655c5d26a2",
     "cases/import/duration_within_a_second_accepted.json": "1825491f66a74156c95e1158b5454f8b342c6b6d31cd0d1cf57897b5ddfddad4",
