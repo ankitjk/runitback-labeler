@@ -6,7 +6,8 @@
   "generated_from": [
     "tools/label_segments.py",
     "docs/SCENE_CLASSES.md",
-    "label_format/schemas/runitback/examples.json"
+    "label_format/schemas/runitback/examples.json",
+    "data/characters.json"
   ],
   "classes": [
     {
@@ -236,6 +237,7 @@
       "name": "Stage",
       "key": "T",
       "default": "unknown",
+      "required": true,
       "values": [
         {
           "id": "unknown",
@@ -272,6 +274,724 @@
         {
           "id": "pokemon_stadium_2",
           "name": "Pokemon Stadium 2"
+        },
+        {
+          "id": "other",
+          "name": "Other"
+        }
+      ]
+    },
+    {
+      "id": "character_p1",
+      "name": "Player 1 character (left)",
+      "key": "Q",
+      "default": "unknown",
+      "required": true,
+      "values": [
+        {
+          "id": "unknown",
+          "name": "Unknown"
+        },
+        {
+          "id": "banjo_and_kazooie",
+          "name": "Banjo & Kazooie"
+        },
+        {
+          "id": "bayonetta",
+          "name": "Bayonetta"
+        },
+        {
+          "id": "bowser",
+          "name": "Bowser"
+        },
+        {
+          "id": "bowser_jr",
+          "name": "Bowser Jr."
+        },
+        {
+          "id": "byleth",
+          "name": "Byleth"
+        },
+        {
+          "id": "captain_falcon",
+          "name": "Captain Falcon"
+        },
+        {
+          "id": "chrom",
+          "name": "Chrom"
+        },
+        {
+          "id": "cloud",
+          "name": "Cloud"
+        },
+        {
+          "id": "corrin",
+          "name": "Corrin"
+        },
+        {
+          "id": "daisy",
+          "name": "Daisy"
+        },
+        {
+          "id": "dark_pit",
+          "name": "Dark Pit"
+        },
+        {
+          "id": "dark_samus",
+          "name": "Dark Samus"
+        },
+        {
+          "id": "diddy_kong",
+          "name": "Diddy Kong"
+        },
+        {
+          "id": "donkey_kong",
+          "name": "Donkey Kong"
+        },
+        {
+          "id": "dr_mario",
+          "name": "Dr. Mario"
+        },
+        {
+          "id": "duck_hunt",
+          "name": "Duck Hunt"
+        },
+        {
+          "id": "falco",
+          "name": "Falco"
+        },
+        {
+          "id": "fox",
+          "name": "Fox"
+        },
+        {
+          "id": "ganondorf",
+          "name": "Ganondorf"
+        },
+        {
+          "id": "greninja",
+          "name": "Greninja"
+        },
+        {
+          "id": "hero",
+          "name": "Hero"
+        },
+        {
+          "id": "ice_climbers",
+          "name": "Ice Climbers"
+        },
+        {
+          "id": "ike",
+          "name": "Ike"
+        },
+        {
+          "id": "incineroar",
+          "name": "Incineroar"
+        },
+        {
+          "id": "inkling",
+          "name": "Inkling"
+        },
+        {
+          "id": "isabelle",
+          "name": "Isabelle"
+        },
+        {
+          "id": "jigglypuff",
+          "name": "Jigglypuff"
+        },
+        {
+          "id": "joker",
+          "name": "Joker"
+        },
+        {
+          "id": "kazuya",
+          "name": "Kazuya"
+        },
+        {
+          "id": "ken",
+          "name": "Ken"
+        },
+        {
+          "id": "king_dedede",
+          "name": "King Dedede"
+        },
+        {
+          "id": "king_k_rool",
+          "name": "King K. Rool"
+        },
+        {
+          "id": "kirby",
+          "name": "Kirby"
+        },
+        {
+          "id": "link",
+          "name": "Link"
+        },
+        {
+          "id": "little_mac",
+          "name": "Little Mac"
+        },
+        {
+          "id": "lucario",
+          "name": "Lucario"
+        },
+        {
+          "id": "lucas",
+          "name": "Lucas"
+        },
+        {
+          "id": "lucina",
+          "name": "Lucina"
+        },
+        {
+          "id": "luigi",
+          "name": "Luigi"
+        },
+        {
+          "id": "mario",
+          "name": "Mario"
+        },
+        {
+          "id": "marth",
+          "name": "Marth"
+        },
+        {
+          "id": "mega_man",
+          "name": "Mega Man"
+        },
+        {
+          "id": "meta_knight",
+          "name": "Meta Knight"
+        },
+        {
+          "id": "mewtwo",
+          "name": "Mewtwo"
+        },
+        {
+          "id": "mii_brawler",
+          "name": "Mii Brawler"
+        },
+        {
+          "id": "mii_gunner",
+          "name": "Mii Gunner"
+        },
+        {
+          "id": "mii_swordfighter",
+          "name": "Mii Swordfighter"
+        },
+        {
+          "id": "min_min",
+          "name": "Min Min"
+        },
+        {
+          "id": "mr_game_and_watch",
+          "name": "Mr. Game & Watch"
+        },
+        {
+          "id": "ness",
+          "name": "Ness"
+        },
+        {
+          "id": "olimar",
+          "name": "Olimar"
+        },
+        {
+          "id": "pac_man",
+          "name": "Pac-Man"
+        },
+        {
+          "id": "palutena",
+          "name": "Palutena"
+        },
+        {
+          "id": "peach",
+          "name": "Peach"
+        },
+        {
+          "id": "pichu",
+          "name": "Pichu"
+        },
+        {
+          "id": "pikachu",
+          "name": "Pikachu"
+        },
+        {
+          "id": "piranha_plant",
+          "name": "Piranha Plant"
+        },
+        {
+          "id": "pit",
+          "name": "Pit"
+        },
+        {
+          "id": "pokemon_trainer",
+          "name": "Pokemon Trainer"
+        },
+        {
+          "id": "pyra_mythra",
+          "name": "Pyra/Mythra"
+        },
+        {
+          "id": "rob",
+          "name": "R.O.B."
+        },
+        {
+          "id": "richter",
+          "name": "Richter"
+        },
+        {
+          "id": "ridley",
+          "name": "Ridley"
+        },
+        {
+          "id": "robin",
+          "name": "Robin"
+        },
+        {
+          "id": "rosalina_and_luma",
+          "name": "Rosalina & Luma"
+        },
+        {
+          "id": "roy",
+          "name": "Roy"
+        },
+        {
+          "id": "ryu",
+          "name": "Ryu"
+        },
+        {
+          "id": "samus",
+          "name": "Samus"
+        },
+        {
+          "id": "sephiroth",
+          "name": "Sephiroth"
+        },
+        {
+          "id": "sheik",
+          "name": "Sheik"
+        },
+        {
+          "id": "shulk",
+          "name": "Shulk"
+        },
+        {
+          "id": "simon",
+          "name": "Simon"
+        },
+        {
+          "id": "snake",
+          "name": "Snake"
+        },
+        {
+          "id": "sonic",
+          "name": "Sonic"
+        },
+        {
+          "id": "sora",
+          "name": "Sora"
+        },
+        {
+          "id": "steve",
+          "name": "Steve"
+        },
+        {
+          "id": "terry",
+          "name": "Terry"
+        },
+        {
+          "id": "toon_link",
+          "name": "Toon Link"
+        },
+        {
+          "id": "villager",
+          "name": "Villager"
+        },
+        {
+          "id": "wario",
+          "name": "Wario"
+        },
+        {
+          "id": "wii_fit_trainer",
+          "name": "Wii Fit Trainer"
+        },
+        {
+          "id": "wolf",
+          "name": "Wolf"
+        },
+        {
+          "id": "yoshi",
+          "name": "Yoshi"
+        },
+        {
+          "id": "young_link",
+          "name": "Young Link"
+        },
+        {
+          "id": "zelda",
+          "name": "Zelda"
+        },
+        {
+          "id": "zero_suit_samus",
+          "name": "Zero Suit Samus"
+        }
+      ]
+    },
+    {
+      "id": "character_p2",
+      "name": "Player 2 character (right)",
+      "key": "W",
+      "default": "unknown",
+      "required": true,
+      "values": [
+        {
+          "id": "unknown",
+          "name": "Unknown"
+        },
+        {
+          "id": "banjo_and_kazooie",
+          "name": "Banjo & Kazooie"
+        },
+        {
+          "id": "bayonetta",
+          "name": "Bayonetta"
+        },
+        {
+          "id": "bowser",
+          "name": "Bowser"
+        },
+        {
+          "id": "bowser_jr",
+          "name": "Bowser Jr."
+        },
+        {
+          "id": "byleth",
+          "name": "Byleth"
+        },
+        {
+          "id": "captain_falcon",
+          "name": "Captain Falcon"
+        },
+        {
+          "id": "chrom",
+          "name": "Chrom"
+        },
+        {
+          "id": "cloud",
+          "name": "Cloud"
+        },
+        {
+          "id": "corrin",
+          "name": "Corrin"
+        },
+        {
+          "id": "daisy",
+          "name": "Daisy"
+        },
+        {
+          "id": "dark_pit",
+          "name": "Dark Pit"
+        },
+        {
+          "id": "dark_samus",
+          "name": "Dark Samus"
+        },
+        {
+          "id": "diddy_kong",
+          "name": "Diddy Kong"
+        },
+        {
+          "id": "donkey_kong",
+          "name": "Donkey Kong"
+        },
+        {
+          "id": "dr_mario",
+          "name": "Dr. Mario"
+        },
+        {
+          "id": "duck_hunt",
+          "name": "Duck Hunt"
+        },
+        {
+          "id": "falco",
+          "name": "Falco"
+        },
+        {
+          "id": "fox",
+          "name": "Fox"
+        },
+        {
+          "id": "ganondorf",
+          "name": "Ganondorf"
+        },
+        {
+          "id": "greninja",
+          "name": "Greninja"
+        },
+        {
+          "id": "hero",
+          "name": "Hero"
+        },
+        {
+          "id": "ice_climbers",
+          "name": "Ice Climbers"
+        },
+        {
+          "id": "ike",
+          "name": "Ike"
+        },
+        {
+          "id": "incineroar",
+          "name": "Incineroar"
+        },
+        {
+          "id": "inkling",
+          "name": "Inkling"
+        },
+        {
+          "id": "isabelle",
+          "name": "Isabelle"
+        },
+        {
+          "id": "jigglypuff",
+          "name": "Jigglypuff"
+        },
+        {
+          "id": "joker",
+          "name": "Joker"
+        },
+        {
+          "id": "kazuya",
+          "name": "Kazuya"
+        },
+        {
+          "id": "ken",
+          "name": "Ken"
+        },
+        {
+          "id": "king_dedede",
+          "name": "King Dedede"
+        },
+        {
+          "id": "king_k_rool",
+          "name": "King K. Rool"
+        },
+        {
+          "id": "kirby",
+          "name": "Kirby"
+        },
+        {
+          "id": "link",
+          "name": "Link"
+        },
+        {
+          "id": "little_mac",
+          "name": "Little Mac"
+        },
+        {
+          "id": "lucario",
+          "name": "Lucario"
+        },
+        {
+          "id": "lucas",
+          "name": "Lucas"
+        },
+        {
+          "id": "lucina",
+          "name": "Lucina"
+        },
+        {
+          "id": "luigi",
+          "name": "Luigi"
+        },
+        {
+          "id": "mario",
+          "name": "Mario"
+        },
+        {
+          "id": "marth",
+          "name": "Marth"
+        },
+        {
+          "id": "mega_man",
+          "name": "Mega Man"
+        },
+        {
+          "id": "meta_knight",
+          "name": "Meta Knight"
+        },
+        {
+          "id": "mewtwo",
+          "name": "Mewtwo"
+        },
+        {
+          "id": "mii_brawler",
+          "name": "Mii Brawler"
+        },
+        {
+          "id": "mii_gunner",
+          "name": "Mii Gunner"
+        },
+        {
+          "id": "mii_swordfighter",
+          "name": "Mii Swordfighter"
+        },
+        {
+          "id": "min_min",
+          "name": "Min Min"
+        },
+        {
+          "id": "mr_game_and_watch",
+          "name": "Mr. Game & Watch"
+        },
+        {
+          "id": "ness",
+          "name": "Ness"
+        },
+        {
+          "id": "olimar",
+          "name": "Olimar"
+        },
+        {
+          "id": "pac_man",
+          "name": "Pac-Man"
+        },
+        {
+          "id": "palutena",
+          "name": "Palutena"
+        },
+        {
+          "id": "peach",
+          "name": "Peach"
+        },
+        {
+          "id": "pichu",
+          "name": "Pichu"
+        },
+        {
+          "id": "pikachu",
+          "name": "Pikachu"
+        },
+        {
+          "id": "piranha_plant",
+          "name": "Piranha Plant"
+        },
+        {
+          "id": "pit",
+          "name": "Pit"
+        },
+        {
+          "id": "pokemon_trainer",
+          "name": "Pokemon Trainer"
+        },
+        {
+          "id": "pyra_mythra",
+          "name": "Pyra/Mythra"
+        },
+        {
+          "id": "rob",
+          "name": "R.O.B."
+        },
+        {
+          "id": "richter",
+          "name": "Richter"
+        },
+        {
+          "id": "ridley",
+          "name": "Ridley"
+        },
+        {
+          "id": "robin",
+          "name": "Robin"
+        },
+        {
+          "id": "rosalina_and_luma",
+          "name": "Rosalina & Luma"
+        },
+        {
+          "id": "roy",
+          "name": "Roy"
+        },
+        {
+          "id": "ryu",
+          "name": "Ryu"
+        },
+        {
+          "id": "samus",
+          "name": "Samus"
+        },
+        {
+          "id": "sephiroth",
+          "name": "Sephiroth"
+        },
+        {
+          "id": "sheik",
+          "name": "Sheik"
+        },
+        {
+          "id": "shulk",
+          "name": "Shulk"
+        },
+        {
+          "id": "simon",
+          "name": "Simon"
+        },
+        {
+          "id": "snake",
+          "name": "Snake"
+        },
+        {
+          "id": "sonic",
+          "name": "Sonic"
+        },
+        {
+          "id": "sora",
+          "name": "Sora"
+        },
+        {
+          "id": "steve",
+          "name": "Steve"
+        },
+        {
+          "id": "terry",
+          "name": "Terry"
+        },
+        {
+          "id": "toon_link",
+          "name": "Toon Link"
+        },
+        {
+          "id": "villager",
+          "name": "Villager"
+        },
+        {
+          "id": "wario",
+          "name": "Wario"
+        },
+        {
+          "id": "wii_fit_trainer",
+          "name": "Wii Fit Trainer"
+        },
+        {
+          "id": "wolf",
+          "name": "Wolf"
+        },
+        {
+          "id": "yoshi",
+          "name": "Yoshi"
+        },
+        {
+          "id": "young_link",
+          "name": "Young Link"
+        },
+        {
+          "id": "zelda",
+          "name": "Zelda"
+        },
+        {
+          "id": "zero_suit_samus",
+          "name": "Zero Suit Samus"
         }
       ]
     }
