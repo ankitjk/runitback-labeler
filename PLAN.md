@@ -229,6 +229,44 @@ segment goes is made by code.
       field it does not know (so the workflow cannot invent fields), which
       means a segment carrying `spot_check` cannot be saved through it yet.
       Whether to allow that field is open.
+24. **A benchmark video is never drafted as a training video** (2026-12-03).
+    RunItBack lists the videos that must not be labelled as training data
+    (`label_format/schemas/runitback/videos.json`, described in
+    `runitback_shared/LABEL_FORMAT.md`, "Videos not to label"). A video with
+    the reason `benchmark` is one RunItBack's stock-loss benchmark or
+    game-detection tests are measured on. Its import refuses such a video as
+    training, so a draft of one would be wasted work, and training on one
+    would inflate the benchmark. `label_files.resolve_game` checks the list
+    for every video whose role is training, which stops `predict_segments`
+    and `save_draft_labels`.
+    - The list is read from the RunItBack folder each time, not copied into
+      `runitback_shared/`. It changes whenever a video is labelled or
+      measured on, and a copy that is out of date would let a new benchmark
+      video through.
+    - Only the reason `benchmark` stops a draft. `labelled` is for community
+      labellers; this pipeline drafts labelled games on purpose, to score
+      the draft against them. `gold` is taken from the gold label files,
+      which decision 19 already reads.
+    - A gold video is not checked against the list. A benchmark video may be
+      gold, and the gold rules keep it out of training.
+    - If the list is missing, is not `list_format` 1, or has an entry this
+      code cannot read, no training video is drafted.
+    - The id is compared whole and exactly.
+    - A run prints a warning when the list in the folder differs from the
+      one on the folder's record of GitHub's `main` (`origin/main`), or when
+      that cannot be checked. It is found with two read-only git commands
+      run in that folder (`rev-parse`, `show`). A difference is also
+      reported when the folder is ahead of `main`. Nothing is fetched, so the warning is only as
+      fresh as the folder's last fetch. Reading the list from GitHub was
+      considered and not done: drafting would then need the network. The
+      warning is returned by the tools and printed; it is not written into
+      the draft, and it never blocks one.
+    - Evaluation gets its predictions from `predict_segments`, so the same
+      refusal applies there: a training video is not evaluated while the
+      list cannot be read. Only its own reading of the hand labels skips the
+      list. It prints the warning too.
+    - Limit: a benchmark video with no label file and no skeleton is refused
+      as "no game list", as before.
 
 ## Layout
 
@@ -238,7 +276,7 @@ labeler/
   classes.py     the 14 classes, the 6 player states, the ranking -> class   (pure)
   guardrails.py  validate_segments(): every check before a save            (pure)
   routing.py     after_predict(), after_llm()                              (pure)
-  label_files.py finds a video's hand-label file, its skeleton, and its role (training or gold)
+  label_files.py finds a video's hand-label file, its skeleton, and its role (training or gold); refuses benchmark videos
   inference.py   preprocessing + ONNX + class_mapping.json   (server only)
   server.py      the MCP server: 3 tools
   mcp_client.py  opens the server, wraps the 3 tool calls
@@ -254,7 +292,8 @@ output/          drafts, review frames, caches, evaluation results (gitignored)
 ```
 
 Only `server.py` and `inference.py` may open the video, the model, the
-hand-label files or the skeletons (found through `label_files.py`). The one
+hand-label files, the skeletons or RunItBack's video list (found through
+`label_files.py`). The one
 exception is `evaluate.py`, which reads the human labels of a game to score
 the draft; it is not part of the pipeline.
 

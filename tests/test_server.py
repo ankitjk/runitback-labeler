@@ -7,7 +7,8 @@ import cv2
 import numpy as np
 import pytest
 
-from labeler import config, server
+from conftest import write_video_list
+from labeler import config, label_files, server
 
 VIDEO_ID = "TESTvideo01"
 
@@ -434,3 +435,88 @@ def test_predict_says_where_the_bounds_came_from(world, monkeypatch):
         result = server.predict_segments(VIDEO_ID, 2)
         assert (result["bounds_source"], result["start_sec"], result["end_sec"]) == ("skeleton", 4.2, 4.9)
         assert result["warnings"] == ["Ignored a GO! at 3.0s"] and result["role"] == "training"
+
+
+# RunItBack's list of videos not to label. Every test starts with an empty list (tests/conftest.py).
+
+def test_a_benchmark_video_is_never_drafted_as_a_training_video(world, video_list):
+    write_video_list(video_list, [(VIDEO_ID, ["benchmark"])])
+    for tool in (lambda: server.game_bounds(VIDEO_ID, 1), lambda: server.predict_segments(VIDEO_ID, 1),
+                 lambda: server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])):
+        with pytest.raises(ValueError, match="is a benchmark video"):
+            tool()
+    assert not world.exists() or list(world.iterdir()) == []
+
+
+def test_a_benchmark_video_is_not_drafted_from_a_skeleton_either(world, video_list):
+    (config.GROUND_TRUTH_DIR / f"{VIDEO_ID}.json").unlink()  # the skeleton is all there is
+    make_skeleton()
+    assert server.game_bounds(VIDEO_ID, 1)["bounds_source"] == "skeleton"
+    write_video_list(video_list, [(VIDEO_ID, ["benchmark"])])
+    with pytest.raises(ValueError, match="is a benchmark video"):
+        server.game_bounds(VIDEO_ID, 1)
+
+
+def test_a_benchmark_video_may_be_gold(world, video_list):
+    write_video_list(video_list, [(VIDEO_ID, ["benchmark", "gold"])])
+    make_gold(world, labels=[{"start_sec": 1.0, "end_sec": 4.0, "class": "both_grounded"}])
+    assert server.game_bounds(VIDEO_ID, 1)["role"] == "gold"
+
+
+def test_the_benchmark_check_matches_the_whole_id_exactly(world, video_list):
+    near = [VIDEO_ID[:-1], VIDEO_ID + "x", VIDEO_ID.lower(), " " + VIDEO_ID]
+    write_video_list(video_list, [(video_id, ["benchmark"]) for video_id in near])
+    assert server.game_bounds(VIDEO_ID, 1)["role"] == "training"
+
+
+def test_only_the_benchmark_reason_stops_a_draft(world, video_list):
+    # "labelled" is there to stop a community labeller repeating work; this
+    # pipeline drafts labelled games on purpose, to be scored against them.
+    write_video_list(video_list, [(VIDEO_ID, ["labelled"]), ("OTHERvideo1", ["benchmark"])])
+    assert server.game_bounds(VIDEO_ID, 1)["warnings"] == []
+
+
+@pytest.mark.parametrize("content, message", [
+    (None, "is missing"),
+    ("not json", "cannot be read"),
+    (json.dumps([]), "list_format None"),
+    (json.dumps({"list_format": 2, "videos": []}), "list_format 2"),
+    (json.dumps({"list_format": 1}), "no list of videos"),
+    (json.dumps({"list_format": 1, "videos": ["TESTvideo01"]}), "an entry this code cannot read"),
+    (json.dumps({"list_format": 1, "videos": [{"video_id": "TESTvideo01"}]}), "an entry this code cannot read"),
+    (json.dumps({"list_format": 1, "videos": [{"video_id": 5, "reasons": ["benchmark"]}]}), "an entry this code cannot read"),
+    (json.dumps({"list_format": 1, "videos": [{"video_id": "TESTvideo01", "reasons": "benchmark"}]}), "an entry this code cannot read"),
+])
+def test_no_training_video_is_drafted_while_the_list_cannot_be_read(world, video_list, content, message):
+    if content is None:
+        video_list.unlink()
+    else:
+        video_list.write_text(content)
+    with pytest.raises(ValueError, match=message):
+        server.game_bounds(VIDEO_ID, 1)
+    with pytest.raises(ValueError, match="no training video is drafted"):
+        server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])
+
+
+def test_a_gold_video_does_not_need_the_list(world, video_list):
+    video_list.unlink()
+    make_gold(world, labels=[{"start_sec": 1.0, "end_sec": 4.0, "class": "both_grounded"}])
+    assert server.game_bounds(VIDEO_ID, 1)["warnings"] == []
+
+
+def test_a_warning_about_the_list_is_returned_by_the_tools_and_leaves_the_bounds_alone(world, monkeypatch):
+    monkeypatch.setattr(label_files, "video_list_warning", lambda: "the list may be out of date")
+    assert server.game_bounds(VIDEO_ID, 1)["warnings"] == ["the list may be out of date"]
+    make_skeleton(games=[(2, 4.2, 5.0)])
+    game = config.SKELETONS_DIR / f"{VIDEO_ID}.json"
+    data = json.loads(game.read_text())
+    data["games"][0]["bounds_confirmed"] = True
+    game.write_text(json.dumps(data))
+    bounds = server.game_bounds(VIDEO_ID, 2)
+    assert bounds["warnings"] == ["the list may be out of date", "Ignored a GO! at 3.0s"]
+    assert bounds["skeleton_game"]["bounds_confirmed"] is True  # the warning is about the list, not these bounds
+    refused = server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0, "flying_kick")])
+    assert refused["saved"] is False and refused["warnings"] == ["the list may be out of date"]
+    saved = server.save_draft_labels(VIDEO_ID, 1, [seg(1.0, 4.0)])
+    assert saved["warnings"] == ["the list may be out of date"]
+    assert "out of date" not in (world / f"{VIDEO_ID}_g1_draft.json").read_text()  # printed, never stored

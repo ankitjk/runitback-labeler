@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
+from conftest import write_video_list
 from labeler import config
 from labeler.mcp_client import LabelerClient
 
@@ -20,6 +21,8 @@ def world(tmp_path, monkeypatch):
     videos.mkdir(parents=True)
     truth.mkdir(parents=True)
     monkeypatch.setattr(config, "RUNITBACK_ROOT", root)
+    # The server is a separate program, so it finds the video list under the folder it is given.
+    write_video_list(root / "label_format" / "schemas" / "runitback" / "videos.json")
     monkeypatch.setattr(config, "OUTPUT_DIR", output)
     model_dir = tmp_path / "test_model"
     model_dir.mkdir()

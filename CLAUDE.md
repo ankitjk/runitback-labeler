@@ -65,6 +65,7 @@ files only**, never by importing its code:
 | Human labels, training videos | `~/Projects/RunItBack/data/scene_classifier/raw_labels/<video_id>.json` |
 | Human labels, gold (test-only) videos | `~/Projects/RunItBack/data/scene_classifier/gold_labels/<video_id>.json`, marked `"role": "gold"` |
 | Label skeletons (detected game bounds, no labels; read-only) | `~/Projects/RunItBack/data/scene_classifier/skeletons/<video_id>.json` |
+| Videos not to label as training data (read each time, not copied; read-only; compared with the folder's `origin/main` by read-only git commands, no fetch) | `~/Projects/RunItBack/label_format/schemas/runitback/videos.json` |
 | The label format's rules and cases, the class definitions and the class schema (RunItBack's; copied here by `scripts/sync_from_runitback.py` with a hash per file, never edited here) | `~/Projects/RunItBack/label_format/`, `docs/SCENE_CLASSES.md` -> `runitback_shared/` |
 | Video | `~/Projects/RunItBack/.video_cache/XUkRx6CpL04.mp4` (~470 MB) |
 | Labelling GUI | `~/Projects/RunItBack/tools/scene_labeler.py` - opens a draft with `--labels <file>` |
@@ -199,5 +200,9 @@ are training checkpoints, not needed here.
   any game of that video (or on any game it trained on), and never treat a
   gold game's draft as training data. All three are checked in code (PLAN.md
   decision 19).
+- **Benchmark videos are never drafted as training data.** A video that
+  RunItBack's video list marks `benchmark` is refused when its role is
+  training, and no training video is drafted while the list cannot be read.
+  Checked in code (PLAN.md decision 24).
 - **Be honest about numbers.** Report measured results only, and say when
   something wasn't measured. This project will be shown publicly.
