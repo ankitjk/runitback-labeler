@@ -229,6 +229,17 @@ segment goes is made by code.
       field it does not know (so the workflow cannot invent fields), which
       means a segment carrying `spot_check` cannot be saved through it yet.
       Whether to allow that field is open.
+    - Since 2026-12-03 the schema has three required per-game fields:
+      `stage`, `character_p1`, `character_p2`. A draft carries whichever of
+      the schema's per-game fields the game has in the hand-label file (the
+      ids are read from the copied schema), and every other field of a skeleton's
+      game. It carries nothing about the hand labels themselves
+      (`labelled_by`, `mode`, `status`), and no other game or file field
+      of a hand-label file, detection fields and unknown fields included: a
+      draft is a new file, not a save of that file, which is a deliberate
+      exception to the format's "unknown fields are kept". This pipeline does not work out a
+      stage or a character; RunItBack's import refuses a labelled game where
+      one is unset, so a person sets them during review.
 24. **A benchmark video is never drafted as a training video** (2026-12-03).
     RunItBack lists the videos that must not be labelled as training data
     (`label_format/schemas/runitback/videos.json`, described in

@@ -23,8 +23,10 @@ were skipped.
    the model, the ground-truth file or a label skeleton. The one allowed exception is
    `labeler/evaluate.py` reading the human labels to score a draft.
 3. **`predict_segments` does not see the answers.** In the server, the
-   ground-truth file is used for a game's `start_sec`, `end_sec` and `stage`
-   only. Its `labels` are never read. A game no ground-truth file has may
+   ground-truth file is used for a game's `start_sec`, `end_sec` and the
+   schema's per-game fields (`stage`, the characters) only, and
+   `predict_segments` returns none of those fields but `stage`. Its `labels`
+   are never read. A game no ground-truth file has may
    take its bounds from a label skeleton (PLAN.md decision 22).
 4. **Guardrails are in code.** Every rule listed in `docs/DRAFT_FORMAT.md`
    ("Checks before a draft is written") has a check in `labeler/guardrails.py` or `labeler/server.py` and a unit test. The LLM's
